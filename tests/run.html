@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Testes — Motor de Preço Flow Sistem</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #F4F6F9; color: #1F3864; margin: 0; padding: 24px; }
+  h1 { font-size: 18px; }
+  .resumo { font-size: 15px; font-weight: 800; padding: 10px 14px; border-radius: 8px; display: inline-block; margin-bottom: 14px; }
+  .ok { background: #1E7A4622; color: #1E7A46; }
+  .fail { background: #C0000022; color: #C00000; }
+  table { border-collapse: collapse; width: 100%; background: #fff; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #D6DEE8; }
+  .pass td:first-child { color: #1E7A46; }
+  .failrow td:first-child { color: #C00000; }
+  code { color: #C00000; }
+</style>
+</head>
+<body>
+  <h1>Motor de Formação de Preço — Testes (referência: Hitachi)</h1>
+  <div id="resumo"></div>
+  <table><thead><tr><th>#</th><th>Teste</th><th>Detalhe</th></tr></thead><tbody id="tbody"></tbody></table>
+  <script type="module">
+    import { runAll } from "../engine/pricing.test.js";
+    const r = runAll();
+    const resumo = document.getElementById("resumo");
+    resumo.className = "resumo " + (r.failed === 0 ? "ok" : "fail");
+    resumo.textContent = `${r.passed}/${r.total} testes passaram` + (r.failed ? ` — ${r.failed} FALHARAM` : " ✓");
+    const tb = document.getElementById("tbody");
+    r.results.forEach((t, i) => {
+      const tr = document.createElement("tr");
+      tr.className = t.ok ? "pass" : "failrow";
+      tr.innerHTML = `<td>${t.ok ? "✓" : "✗"}</td><td>${t.name}</td><td><code>${t.detail || ""}</code></td>`;
+      tb.appendChild(tr);
+    });
+    // Sinaliza para o runner externo.
+    window.__TEST_RESULT__ = r;
+    console.log(`TEST_SUMMARY ${r.passed}/${r.total} passed, ${r.failed} failed`);
+    r.results.filter(t => !t.ok).forEach(t => console.log(`FAIL: ${t.name} — ${t.detail}`));
+  </script>
+</body>
+</html>

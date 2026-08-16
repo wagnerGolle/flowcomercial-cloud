@@ -1,0 +1,241 @@
+# =============================================================================
+# memoria_flow_sistem_app_orcamentos.yaml
+# Arquivo de contexto denso para o Claude. Colar no início de um novo chat cujo
+# objetivo é DESENVOLVER O APLICATIVO DE CRIAÇÃO DE ORÇAMENTOS (proposal generator).
+# Não é documento de cliente. Otimizado para leitura por LLM, não para leitura humana.
+# Versão: v3 (derivada da v2 gerada pós-Ognibene) | Idioma de trabalho: pt-BR
+# =============================================================================
+
+meta:
+  proposito: >
+    Dar a uma nova instância do Claude todo o contexto necessário para ajudar a
+    projetar e construir o APP DE ORÇAMENTOS da Flow Sistem — o estágio final do
+    "ecossistema de cotação". Este arquivo carrega as regras de negócio, o modelo
+    de dados implícito, as convenções de escrita e a stack técnica já em uso.
+  como_usar: >
+    Wagner cola este bloco no início da conversa. O Claude deve tratá-lo como
+    verdade estabelecida, atuar como engenheiro-par (apontar inconsistências,
+    validar seleções contra documentação, reconhecer erros sem defensividade) e
+    confirmar conteúdo/decisões no chat ANTES de gerar qualquer arquivo.
+  fora_de_escopo_deste_arquivo:
+    - Valores comerciais reais (vêm do Cigam, nunca aqui)
+    - Part numbers / códigos de produto (nunca em lugar algum voltado a cliente)
+
+usuario:
+  nome: Wagner
+  cargo: Engenheiro técnico-comercial
+  responsabilidade: >
+    Único responsável por construir todas as propostas técnico-comerciais.
+    Apoiado por coordenação de vendas, gestão e representantes externos.
+  fluxo_de_trabalho:
+    - content-first, confirmation-before-document
+    - uma conversa por projeto
+    - memória/YAML atualizada assim que conhecimento é confirmado (não no fim)
+    - questões abertas viram "A CONFIRMAR" e fecham progressivamente
+
+empresa:
+  nome: Flow Sistem Soluções Industriais
+  posicao: Maior distribuidor Graco da América Latina
+  unidades: [Americana/SP, Caxias do Sul/RS]
+  atuacao: >
+    Integração e fabricação de sistemas industriais de pintura líquida e a pó.
+  linhas_proprietarias: [Armstrong, Aldrin, Duke LP, Duke HP, PowderFlow]
+  clientes_referencia:
+    [Renault, Marcopolo, Mascarello, CNH, Randon, WEG, Hitachi Energy,
+     John Deere/PLA, Fras-le/BPW, Caio Induscar, Ognibene]
+
+# -----------------------------------------------------------------------------
+# REGRAS INVIOLÁVEIS — o app DEVE codificar estas como restrições rígidas
+# -----------------------------------------------------------------------------
+regras_inviolaveis:
+  part_numbers:
+    regra: NUNCA incluir part numbers ou códigos de produto em documentos de cliente.
+    motivo: Cliente pode comprar direto no mercado -> desvantagem competitiva.
+    implicacao_app: >
+      Catálogo interno PODE guardar códigos (uso interno/pricing), mas a camada
+      de geração do documento NUNCA os expõe. Equipamento é descrito por
+      NOME + FUNÇÃO apenas.
+  valores_comerciais:
+    regra: Sempre "A DEFINIR" no documento. Valores reais só no Cigam.
+    implicacao_app: >
+      App pode calcular/armazenar preço internamente, mas a saída .docx renderiza
+      placeholder "A DEFINIR" na seção 8.
+  dados_tecnicos:
+    regra: Nunca inventar especificação. Não confirmado -> flag explícito.
+    flags: ["A CONFIRMAR", "validação pendente com Graco"]
+  equipamento_default:
+    regra: Default Graco para todo manuseio e aplicação de fluido.
+    excecao: Componentes de automação (CLPs, sensores, supervisório) — projeto a projeto.
+  entrega_default: turnkey (instalação, startup, comissionamento, treinamento de operadores) salvo exclusão explícita.
+  estrutura_documento:
+    - sem capa, sem histórico da empresa, sem sumário (salvo pedido explícito)
+
+# -----------------------------------------------------------------------------
+# CONVENÇÕES DE ESCRITA (cliente-facing) — o gerador deve aplicar
+# -----------------------------------------------------------------------------
+convencoes_escrita:
+  idioma: Português do Brasil em todo material de cliente e de sessão.
+  modulo_de_bombeamento:
+    definicao_confirmada: >
+      bomba + todos os periféricos do conjunto — suporte, filtros, pescador,
+      conexões e conjunto de regulagem de ar. Preservar esta definição consistentemente.
+  vs: Escrever "sólidos por volume" por extenso; NÃO abreviar VS em material de cliente.
+  robo: Marca do robô (ex.: Yaskawa) só uso interno/pricing; cliente vê "Robô de aplicação".
+
+# -----------------------------------------------------------------------------
+# DISTINÇÕES TÉCNICAS que afetam escopo e preço (o configurador depende delas)
+# -----------------------------------------------------------------------------
+distincoes_tecnicas:
+  eletrostatica:
+    solvente: Tinta resistiva, carregada direto na pistola, sem isolamento.
+    base_agua: >
+      Tinta condutiva; exige sistema dedicado de isolamento de alta tensão —
+      diferença técnica e comercial significativa.
+  linhas_liquido:
+    FS_Armstrong:
+      pressao: baixa
+      tipo: ar (convencional/eletrostática), bomba Triton
+      aplicacao: tintas de menor teor de sólidos; prioridade = qualidade de acabamento
+    FS_Aldrin:
+      pressao: alta
+      tipo: airless-assistida, bomba Merkur 30:1
+      aplicacao: tintas de maior teor de sólidos; prioridade = produtividade em grandes áreas
+    nota: São segmentos distintos, NÃO uma hierarquia.
+
+# -----------------------------------------------------------------------------
+# CATÁLOGO DE EQUIPAMENTOS GRACO (terminologia confirmada)
+# Nome + função. Códigos ficam fora. Modelo de dados do app espelha isto.
+# -----------------------------------------------------------------------------
+equipamentos_graco:
+  proporcionadores:
+    ProMix_2KE: bicomponente eletrônico compacto, base medidor, 1 cor/1 catalisador, display local, dados só via USB
+    ProMix_2KS_Auto: proporcionador base medidor de engrenagem, linhas automatizadas/robóticas
+    ProMix_V: geração mais recente, dosagem sequencial, 2 cores + 2 catalisadores eletronicamente, monitoramento remoto em tempo real via navegador seguro, controle de cabine com vazão, pot life e alertas
+  medidores:
+    HG6000: medidor de vazão Graco, 1 unidade por componente, instalado após válvulas de troca de cor
+  bombas:
+    Triton: diafragma pneumática, baixa pressão, 1:1
+    Merkur_Bellows: bomba de catalisador
+    Glutton_5_1: dedicada a abrasivos e produtos de alto teor de sólidos
+    Husky_1050_2200: duplo diafragma pneumática (AODD), transferência
+    Endura_Flo: bomba elétrica de circulação
+    QUANTM: duplo diafragma elétrica com drive embarcado (dispensa VFD externo)
+  pistolas:
+    Pro_XP_85kV: eletrostática base solvente
+    Stellair: pistola (sucessora da Air Pro descontinuada)
+    Stellair_Auto: versão automática
+    XTR_5 / XTR_7: airless (compatíveis com XM50, que é airless-puro — não AAA)
+    PerformAA_50: airless assistida a ar
+  outros:
+    Therm_O_Flow_Warm_Melt: platô e bomba aquecidos p/ produtos viscosos/warm-melt
+
+equipamentos_proprios_powder:
+  # Não-Graco, componentes proprietários Flow Sistem
+  [PowderFlow Control, Pictor, Gemini]
+
+# -----------------------------------------------------------------------------
+# ESTRUTURA PADRÃO DA PROPOSTA (9 seções) — alvo de saída do gerador
+# -----------------------------------------------------------------------------
+estrutura_proposta:
+  secoes:
+    1: Introdução
+    2: Situação Atual
+    3: Diagnóstico e Necessidades
+    4: Solução Proposta
+    5: Escopo de Fornecimento
+    6: Escopo de Serviços
+    7: Benefícios Esperados
+    8: Condições Comerciais   # apenas placeholders "A DEFINIR"
+    9: Conclusão
+  defaults:
+    garantia: 12 meses comercial + 5 anos responsabilidade estrutural (Art. 618 CC brasileiro)
+    prazo_entrega: 120 dias úteis (salvo específico do projeto)
+
+# -----------------------------------------------------------------------------
+# STACK TÉCNICA ATUAL (reutilizar / não reinventar)
+# -----------------------------------------------------------------------------
+stack:
+  geracao_documento:
+    lib: Node.js `docx`
+    saida: .docx gerado programaticamente
+    problemas_conhecidos_ooxml:
+      pBdr: >
+        <w:pBdr> exige ordem schema-compliant (top, left, bottom, right) —
+        fix por pós-processamento: regex Python reordena antes de reempacotar.
+      table_borders: "CT_TblBorders object literal: { top, left, bottom, right, insideHorizontal, insideVertical }"
+      a3_landscape: >
+        passar width: A3_SHORT, height: A3_LONG com orientation: "landscape" —
+        NÃO pré-trocar dimensões.
+    validacao_pdf:
+      preview: pdftoppm -r 110
+      conversao: soffice --headless --convert-to pdf
+      limitacao: LibreOffice sandbox renderiza A3 como A4 no PDF (não afeta o .docx)
+  identidade_visual:
+    fonte: Arial
+    cores: {azul_escuro: "#1F3864", azul_medio: "#2E75B6", azul_claro: "#DDEBF7", vermelho: "#C00000"}
+    header_footer: branded, tagline "#somosmovidospelosdesafios"
+    formato: A4, com numeração de página
+  ferramentas_intake:
+    resumo_tecnico: artefato React (configurador) -> saída YAML de parâmetros do projeto
+    memoria_yaml: este arquivo, enviado no início de cada sessão
+  sistemas:
+    cigam: ERP/CRM — origem de TODO preço, valor comercial e referência de CRM
+
+# -----------------------------------------------------------------------------
+# ECOSSISTEMA DE COTAÇÃO — roadmap; o app é o elo final
+# -----------------------------------------------------------------------------
+ecossistema_roadmap:
+  pipeline:
+    - 1_intake_form (Resumo Técnico)           # feito (React -> YAML)
+    - 2_padronizacao_catalogo_produtos          # base do modelo de dados
+    - 3_padronizacao_planilha_precos            # pricing (interno, vem do Cigam)
+    - 4_configurador_de_produtos                # regras de seleção de equipamento
+    - 5_gerador_de_propostas                    # <- O APP DE ORÇAMENTOS
+  integracao_futura_cigam:
+    status: pendente
+    bloqueio: IT precisa fornecer URL do web service + PIN
+    uso: monitoramento de CRM/leads via API
+
+# -----------------------------------------------------------------------------
+# O APP DE ORÇAMENTOS — requisitos derivados de tudo acima
+# (rascunho para discussão; confirmar com Wagner antes de codar)
+# -----------------------------------------------------------------------------
+app_orcamentos:
+  objetivo: >
+    Transformar parâmetros de projeto (do intake) + seleção de equipamento
+    (configurador) em uma proposta .docx de 9 seções, com identidade visual
+    Flow Sistem, respeitando todas as regras invioláveis.
+  modelo_de_dados_implicito:
+    produto:
+      campos_publicos: [nome, funcao, linha]     # o que vai ao documento
+      campos_internos: [codigo, preco_cigam]     # NUNCA renderizados ao cliente
+      linha: [Graco, Armstrong, Aldrin, Duke_LP, Duke_HP, PowderFlow, automacao]
+    projeto:
+      origem: YAML do Resumo Técnico
+      campos: [cliente, tipo_sistema, parametros_tecnicos, escopo, exclusoes]
+    proposta:
+      secoes: (ver estrutura_proposta)
+      valores: sempre "A DEFINIR"
+      pendencias: "A CONFIRMAR"
+  regras_de_geracao:
+    - descrever equipamento por nome+função, sem código
+    - default Graco p/ fluido; automação caso a caso
+    - turnkey por padrão; excluir só se explicitado no projeto
+    - garantia e prazo default salvo override do projeto
+    - aplicar convenções de escrita (sólidos por volume, "Robô de aplicação", etc.)
+  questoes_em_aberto_para_wagner:
+    - Plataforma alvo do app? (web React? desktop? Node CLI que já gera .docx?)  # A CONFIRMAR
+    - Configurador é regras determinísticas ou catálogo + seleção manual?          # A CONFIRMAR
+    - Pricing interno entra no app ou permanece 100% no Cigam?                      # A CONFIRMAR
+    - Fonte do catálogo padronizado (etapa 2) — já existe planilha mestre?          # A CONFIRMAR
+
+# -----------------------------------------------------------------------------
+# THREADS DE PROJETO ATIVOS (contexto; não obrigatórios p/ o app)
+# -----------------------------------------------------------------------------
+projetos_ativos:
+  - Fras-le/BPW: sistema de sandcoating
+  - Caio_Induscar: pintura primer epóxi
+  - Ognibene: pintura bicomponente robótica
+  - Renault: monitoramento de mástique (CRM 4746)
+  - Mascarello: expansão pintura robótica (células Bell Cup) — escopo aberto
+  - FIDO: apoio FINEP Inovacred (Anexo de Caracterização de Inovação, complementa CRM 4762 Rev B)

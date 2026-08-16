@@ -1,0 +1,12 @@
+# Claude Code local settings (per-machine, não faz parte do projeto)
+.claude/
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Node (quando o shell/app novo entrar em cena)
+node_modules/
+dist/
+.env
+.env.local

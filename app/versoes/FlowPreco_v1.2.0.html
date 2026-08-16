@@ -1,0 +1,1543 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flow Sistem · Formação de Preço</title>
+<style>
+  :root{
+    --azul-escuro:#1F3864; --azul-medio:#2E75B6; --azul-claro:#DDEBF7;
+    --vermelho:#C00000; --verde:#1E7A46; --cinza:#5A6472; --cinza-claro:#EEF1F5;
+    --linha:#D6DEE8; --papel:#FFFFFF; --fundo:#F4F6F9;
+    color-scheme: light;
+  }
+  *{ box-sizing:border-box; }
+  .fs-app{
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    background:var(--fundo); color:var(--azul-escuro); min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .fs-app button{ font-family:inherit; }
+  .num{ font-variant-numeric: tabular-nums; }
+  .neg{ color:var(--vermelho); }
+  .pos{ color:var(--verde); }
+  .muted{ color:var(--cinza); }
+
+  /* Header */
+  .fs-top{ background:var(--azul-escuro); color:#fff; padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  .fs-brand{ display:flex; align-items:center; gap:12px; }
+  .fs-logo{ width:40px; height:40px; display:flex; align-items:center; justify-content:center; line-height:0; }
+  .fs-logo svg, .fs-logo img{ width:40px; height:40px; border-radius:9px; display:block; }
+  .fs-brand h1{ font-size:15px; letter-spacing:.3px; margin:0; font-weight:800; }
+  .fs-sub{ font-size:12px; opacity:.82; margin-top:2px; }
+  .fs-total{ text-align:right; }
+  .fs-total .lbl{ font-size:11px; text-transform:uppercase; letter-spacing:.5px; opacity:.85; }
+  .fs-total .val{ font-size:18px; font-weight:800; }
+
+  /* Toolbar */
+  .fs-tools{ display:flex; gap:8px; align-items:center; padding:10px 22px; background:#fff; border-bottom:1px solid var(--linha); flex-wrap:wrap; }
+  .fs-btn{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--linha); background:#fff; color:var(--azul-escuro); border-radius:8px; padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  .fs-btn:hover{ background:var(--cinza-claro); }
+  .fs-btn.primary{ background:var(--azul-escuro); color:#fff; border-color:var(--azul-escuro); }
+  .fs-btn.primary:hover{ background:#16294a; }
+  .fs-btn.warn{ border-color:var(--azul-medio); color:var(--azul-medio); }
+  .fs-tools .spacer{ flex:1; }
+  .fs-hint{ font-size:12px; color:var(--cinza); }
+
+  /* Tabs */
+  .fs-tabs{ display:flex; gap:2px; padding:0 14px; background:#fff; border-bottom:1px solid var(--linha); overflow-x:auto; }
+  .fs-tab{ display:flex; align-items:center; gap:6px; border:none; background:transparent; padding:12px 12px; cursor:pointer; font-size:13px; white-space:nowrap; font-weight:500; color:var(--cinza); border-bottom:3px solid transparent; }
+  .fs-tab:hover{ color:var(--azul-escuro); }
+  .fs-tab.on{ font-weight:700; color:var(--azul-escuro); border-bottom-color:var(--azul-medio); }
+  .fs-tab .dot{ width:6px; height:6px; border-radius:6px; background:var(--azul-medio); display:inline-block; }
+
+  .fs-main{ padding:22px; max-width:1680px; margin:0 auto; }
+  .fs-h2{ font-size:18px; font-weight:800; margin:0 0 14px; }
+
+  /* Cards */
+  .card{ background:var(--papel); border:1px solid var(--linha); border-radius:10px; }
+  .cards{ display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  .stat{ padding:16px; flex:1; min-width:190px; }
+  .stat .lbl{ font-size:12px; color:var(--cinza); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .stat .big{ font-size:26px; font-weight:800; margin-top:4px; }
+  .stat .sub{ font-size:13px; color:var(--cinza); margin-top:1px; }
+  .stat .note{ font-size:11px; color:var(--cinza); margin-top:4px; }
+
+  /* Tables */
+  table.tbl{ width:100%; border-collapse:collapse; font-size:13px; }
+  .tbl th{ background:var(--cinza-claro); color:var(--cinza); font-weight:600; text-align:right; padding:9px 12px; }
+  .tbl th.l, .tbl td.l{ text-align:left; }
+  .tbl th.c, .tbl td.c{ text-align:center; }
+  .tbl td.c input, .tbl td.c textarea{ text-align:center; }
+  .tbl td{ padding:8px 12px; text-align:right; border-top:1px solid var(--linha); }
+  .tbl tfoot td, .tbl tr.total td{ border-top:2px solid var(--azul-escuro); font-weight:800; }
+  .scroll{ overflow-x:auto; }
+
+  .pill{ font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; background:color-mix(in srgb, var(--azul-medio) 15%, #fff); color:var(--azul-medio); }
+  .banner{ display:flex; gap:8px; align-items:center; padding:10px 14px; border-radius:10px; background:var(--azul-claro); color:var(--azul-escuro); font-size:13px; border:1px solid var(--linha); margin-bottom:12px; }
+  .banner.err{ background:color-mix(in srgb, var(--vermelho) 8%, #fff); border-color:color-mix(in srgb, var(--vermelho) 30%, #fff); color:var(--vermelho); }
+
+  /* Inputs */
+  .inp{ border:1px solid var(--linha); border-radius:6px; padding:5px 8px; font-size:13px; color:var(--azul-escuro); background:#fff; font-family:inherit; }
+  .inp:focus{ outline:2px solid var(--azul-medio); outline-offset:0; }
+  .inp.num{ text-align:right; }
+  .inp.pct{ width:66px; }
+  .inp.small{ width:56px; }
+  .row-line{ display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--linha); gap:12px; }
+  .row-line span.k{ font-size:13px; color:var(--cinza); }
+  .grid2{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; align-items:stretch; }
+  @media (max-width:980px){ .grid2{ grid-template-columns:1fr; } }
+  .sec-title{ font-weight:700; color:var(--azul-escuro); margin-bottom:8px; }
+  .cell-inp{ border:none; background:transparent; font-family:inherit; font-size:12.5px; color:var(--azul-escuro); width:100%; min-width:90px; }
+  .cell-inp:focus{ outline:2px solid var(--azul-medio); border-radius:4px; }
+  .lnk{ color:var(--azul-medio); cursor:pointer; text-decoration:underline; background:none; border:none; font-size:12px; padding:0; }
+  .iconbtn{ border:none; background:transparent; cursor:pointer; color:var(--cinza); font-size:15px; line-height:1; padding:4px; border-radius:6px; }
+  .iconbtn:hover{ background:var(--cinza-claro); color:var(--vermelho); }
+  .lupabtn{ border:none; background:transparent; cursor:pointer; padding:3px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; line-height:0; }
+  .lupabtn:hover{ background:var(--cinza-claro); }
+  .obsq{ display:inline-block; width:14px; height:14px; border-radius:3px; border:1.5px solid var(--cinza); background:transparent; box-sizing:border-box; }
+
+  .legend{ display:flex; flex-direction:column; gap:4px; margin-top:6px; }
+  .legend .li{ display:flex; align-items:center; gap:7px; font-size:12px; color:var(--cinza); }
+  .legend .sw{ width:10px; height:10px; border-radius:3px; flex:none; }
+
+  .toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--azul-escuro); color:#fff; padding:10px 16px; border-radius:8px; font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.2); opacity:0; transition:opacity .25s; pointer-events:none; z-index:50; }
+  .toast.show{ opacity:1; }
+  @media (prefers-reduced-motion: reduce){ .toast{ transition:none; } }
+
+  /* Info bar (Capa) */
+  .infobar{ display:flex; gap:22px; flex-wrap:wrap; padding:12px 16px; margin-bottom:14px; background:var(--azul-escuro); color:#fff; border-radius:10px; }
+  .infobar .i{ display:flex; flex-direction:column; }
+  .infobar .i .k{ font-size:11px; text-transform:uppercase; letter-spacing:.4px; opacity:.8; }
+  .infobar .i .v{ font-size:15px; font-weight:700; }
+  .fs-badge{ text-align:right; }
+  .fs-badge{ font-size:14px; font-weight:800; letter-spacing:.5px; color:#fff; }
+  .fs-badge span{ display:block; font-size:11px; font-weight:600; opacity:.85; letter-spacing:.3px; }
+
+  /* Modal */
+  .fs-modal-ov{ position:fixed; inset:0; background:rgba(15,25,45,.5); display:flex; align-items:center; justify-content:center; z-index:100; padding:20px; }
+  .fs-modal{ background:#fff; border-radius:12px; width:min(640px,100%); max-height:88vh; display:flex; flex-direction:column; box-shadow:0 12px 40px rgba(0,0,0,.3); }
+  .fs-modal-h{ padding:16px 18px; font-weight:800; font-size:16px; color:var(--azul-escuro); border-bottom:1px solid var(--linha); }
+  .fs-modal-b{ padding:16px 18px; overflow:auto; font-size:14px; color:var(--azul-escuro); }
+  .fs-modal-f{ padding:12px 18px; border-top:1px solid var(--linha); display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+  .fs-json{ width:100%; height:280px; font-family:ui-monospace,Consolas,monospace; font-size:12px; border:1px solid var(--linha); border-radius:8px; padding:10px; color:var(--azul-escuro); resize:vertical; }
+
+  /* Capa — grade de 3 colunas para alinhar tudo */
+  .capa-row3{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; align-items:stretch; margin-bottom:14px; }
+  .capa-span2{ grid-column: span 2; }
+  .capa-row4{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; align-items:stretch; margin-bottom:14px; }
+  .capa-row-resumo{ display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr); gap:14px; align-items:stretch; margin-bottom:14px; }
+  @media (max-width:820px){ .capa-row3{ grid-template-columns:1fr; } .capa-span2{ grid-column:auto; } .capa-row4{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:1040px){ .capa-row-resumo{ grid-template-columns:1fr; } }
+
+  /* Gráfico de fluxo */
+  .chart-wrap{ position:relative; }
+  .fs-tip{ position:absolute; transform:translate(-50%,-100%); background:var(--azul-escuro); color:#fff; font-size:11px; font-weight:600; padding:6px 9px; border-radius:6px; pointer-events:none; white-space:nowrap; opacity:0; transition:opacity .1s; z-index:5; text-align:left; line-height:1.5; margin-top:-6px; }
+  .tbl.compact{ font-size:12px; }
+  .tbl.compact th, .tbl.compact td{ padding:6px 4px; white-space:nowrap; }
+  .tbl.compact td .cell-inp{ min-width:60px; }
+  .tbl.compact td .cell-inp.cod{ min-width:48px; }
+  .tbl.compact tr.grp td{ background:var(--azul-claro); border-top:2px solid var(--azul-medio); border-bottom:1px solid var(--azul-medio); }
+  .tbl tr.grp-sub td{ background:color-mix(in srgb, var(--azul-claro) 45%, #fff); border-bottom:1px solid var(--azul-medio); font-weight:700; color:var(--azul-escuro); }
+  .tbl tr.grp-sub td.lbl{ text-transform:uppercase; font-size:11px; letter-spacing:.3px; color:var(--cinza); }
+  .grp-title{ font-weight:800; color:var(--azul-escuro); font-size:13.5px; min-width:280px; text-transform:uppercase; letter-spacing:.2px; }
+  .tbl.compact tr.addrow td{ background:#fbfcfe; }
+
+  /* ---- Refinamentos visuais ---- */
+  .card{ box-shadow:0 1px 3px rgba(20,35,65,.06), 0 1px 1px rgba(20,35,65,.04); }
+  .fs-top{ box-shadow:0 2px 10px rgba(20,35,65,.20); position:relative; z-index:3; }
+  .fs-tools{ position:relative; z-index:2; }
+  .card-head{ padding:12px 16px; background:var(--azul-escuro); color:#fff; font-weight:700; font-size:14px; letter-spacing:.2px; }
+  .tbl tr.grp td{ background:var(--azul-claro); }
+  .tbl tbody tr:not(.grp):not(.addrow):not(.total):hover td{ background:#f6f9fc; }
+  .stat .big{ letter-spacing:-.3px; }
+
+  /* ---- Arrastar / copiar itens ---- */
+  .drag-handle{ cursor:grab; color:var(--cinza); display:inline-flex; vertical-align:middle; opacity:.45; line-height:0; }
+  .drag-handle:hover{ opacity:1; color:var(--azul-medio); }
+  .drag-handle:active{ cursor:grabbing; }
+  tr.dragging td{ opacity:.5; background:var(--azul-claro) !important; }
+  tr.drop-before td{ box-shadow: inset 0 2px 0 0 var(--azul-medio); }
+  tr.drop-after td{ box-shadow: inset 0 -2px 0 0 var(--azul-medio); }
+  .iconbtn .ico{ display:inline-flex; line-height:0; }
+  .iconbtn.copy:hover{ color:var(--azul-medio); }
+  .iconbtn:disabled{ color:var(--linha); cursor:default; }
+  .iconbtn:disabled:hover{ background:transparent; color:var(--linha); }
+  /* Dropdown de arquivo */
+  .fs-dropdown{ position:relative; display:inline-block; }
+  .fs-menu{ position:absolute; top:calc(100% + 4px); left:0; background:#fff; border:1px solid var(--linha); border-radius:8px; box-shadow:0 6px 20px rgba(20,35,65,.18); z-index:30; min-width:240px; padding:5px; }
+  .fs-menu[hidden]{ display:none; }
+  .fs-menu button{ display:block; width:100%; text-align:left; border:none; background:transparent; padding:8px 10px; font-size:13px; border-radius:6px; cursor:pointer; color:var(--azul-escuro); font-family:inherit; }
+  .fs-menu button:hover{ background:var(--cinza-claro); }
+  .fs-menu .sep{ height:1px; background:var(--linha); margin:5px 2px; }
+</style>
+</head>
+<body>
+<div class="fs-app">
+  <div class="fs-top">
+    <div class="fs-brand">
+      <div class="fs-logo" id="fs-logo"><img src="data:image/png;base64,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" alt="Flow Sistem" /></div>
+      <div>
+        <h1>Flow Sistem · Formação de Preço</h1>
+        <div class="fs-sub" id="fs-sub">—</div>
+      </div>
+    </div>
+    <div class="fs-total" id="fs-total-wrap">
+      <div class="lbl">Valor total do projeto</div>
+      <div class="val num" id="fs-total">R$ 0,00</div>
+    </div>
+    <div class="fs-badge" id="fs-badge" style="display:none">MODO TÉCNICO<span>sem dados comerciais</span></div>
+  </div>
+
+  <div class="fs-tools">
+    <div class="fs-dropdown">
+      <button class="fs-btn primary" id="btn-arquivo">📁 Arquivo ▾</button>
+      <div class="fs-menu" id="fs-menu" hidden>
+        <button data-act="abrir">⭱ Abrir Revisão</button>
+        <button data-act="salvar">⭳ Salvar Revisão (HTML)</button>
+        <button data-act="salvar-tec">🛠 Salvar dados técnicos (HTML)</button>
+        <div class="sep"></div>
+        <button data-act="json-com">{ } Exportar JSON comercial</button>
+        <button data-act="json-tec">{ } Exportar JSON técnico</button>
+      </div>
+    </div>
+    <button class="fs-btn" id="btn-novo">＋ Novo projeto</button>
+    <button class="fs-btn warn" id="btn-rev">⎘ Nova revisão</button>
+    <span class="spacer"></span>
+    <span class="fs-hint" id="fs-status">Rascunho salvo automaticamente neste navegador.</span>
+    <input type="file" id="file-import" accept=".json,.html,application/json,text/html" hidden />
+  </div>
+
+  <div class="fs-tabs" id="fs-tabs"></div>
+  <div class="fs-main"><div id="fs-content"></div></div>
+  <div style="text-align:center; color:var(--cinza); font-size:11px; padding:16px 22px;">Flow Sistem · Formação de Preço · v1.2.0</div>
+</div>
+<div class="toast" id="fs-toast"></div>
+
+<script>
+"use strict";
+const APP_VERSION="1.2.0";
+// Template do app técnico (base64) — usado para "Salvar dados técnicos (HTML)".
+const TECNICO_TEMPLATE_B64="PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9InB0LUJSIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9InV0Zi04IiAvPgo8bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLCBpbml0aWFsLXNjYWxlPTEiIC8+Cjx0aXRsZT5GbG93IFNpc3RlbSDCtyBEYWRvcyBUw6ljbmljb3M8L3RpdGxlPgo8c3R5bGU+CiAgOnJvb3R7CiAgICAtLWF6dWwtZXNjdXJvOiMxRjM4NjQ7IC0tYXp1bC1tZWRpbzojMkU3NUI2OyAtLWF6dWwtY2xhcm86I0RERUJGNzsKICAgIC0tdmVybWVsaG86I0MwMDAwMDsgLS12ZXJkZTojMUU3QTQ2OyAtLWNpbnphOiM1QTY0NzI7IC0tY2luemEtY2xhcm86I0VFRjFGNTsKICAgIC0tbGluaGE6I0Q2REVFODsgLS1wYXBlbDojRkZGRkZGOyAtLWZ1bmRvOiNGNEY2Rjk7CiAgICBjb2xvci1zY2hlbWU6IGxpZ2h0OwogIH0KICAqeyBib3gtc2l6aW5nOmJvcmRlci1ib3g7IH0KICAuZnMtYXBwewogICAgZm9udC1mYW1pbHk6IEFyaWFsLCAiSGVsdmV0aWNhIE5ldWUiLCBIZWx2ZXRpY2EsIHNhbnMtc2VyaWY7CiAgICBiYWNrZ3JvdW5kOnZhcigtLWZ1bmRvKTsgY29sb3I6dmFyKC0tYXp1bC1lc2N1cm8pOyBtaW4taGVpZ2h0OjEwMHZoOwogICAgLXdlYmtpdC1mb250LXNtb290aGluZzphbnRpYWxpYXNlZDsKICB9CiAgLmZzLWFwcCBidXR0b257IGZvbnQtZmFtaWx5OmluaGVyaXQ7IH0KICAubnVteyBmb250LXZhcmlhbnQtbnVtZXJpYzogdGFidWxhci1udW1zOyB9CiAgLm5lZ3sgY29sb3I6dmFyKC0tdmVybWVsaG8pOyB9CiAgLnBvc3sgY29sb3I6dmFyKC0tdmVyZGUpOyB9CiAgLm11dGVkeyBjb2xvcjp2YXIoLS1jaW56YSk7IH0KCiAgLyogSGVhZGVyICovCiAgLmZzLXRvcHsgYmFja2dyb3VuZDp2YXIoLS1henVsLWVzY3Vybyk7IGNvbG9yOiNmZmY7IHBhZGRpbmc6MTRweCAyMnB4OyBkaXNwbGF5OmZsZXg7IGFsaWduLWl0ZW1zOmNlbnRlcjsganVzdGlmeS1jb250ZW50OnNwYWNlLWJldHdlZW47IGdhcDoxNnB4OyBmbGV4LXdyYXA6d3JhcDsgfQogIC5mcy1icmFuZHsgZGlzcGxheTpmbGV4OyBhbGlnbi1pdGVtczpjZW50ZXI7IGdhcDoxMnB4OyB9CiAgLmZzLWxvZ297IHdpZHRoOjQwcHg7IGhlaWdodDo0MHB4OyBkaXNwbGF5OmZsZXg7IGFsaWduLWl0ZW1zOmNlbnRlcjsganVzdGlmeS1jb250ZW50OmNlbnRlcjsgbGluZS1oZWlnaHQ6MDsgfQogIC5mcy1sb2dvIHN2ZywgLmZzLWxvZ28gaW1neyB3aWR0aDo0MHB4OyBoZWlnaHQ6NDBweDsgYm9yZGVyLXJhZGl1czo5cHg7IGRpc3BsYXk6YmxvY2s7IH0KICAuZnMtYnJhbmQgaDF7IGZvbnQtc2l6ZToxNXB4OyBsZXR0ZXItc3BhY2luZzouM3B4OyBtYXJnaW46MDsgZm9udC13ZWlnaHQ6ODAwOyB9CiAgLmZzLXN1YnsgZm9udC1zaXplOjEycHg7IG9wYWNpdHk6LjgyOyBtYXJnaW4tdG9wOjJweDsgfQogIC5mcy10b3RhbHsgdGV4dC1hbGlnbjpyaWdodDsgfQogIC5mcy10b3RhbCAubGJseyBmb250LXNpemU6MTFweDsgdGV4dC10cmFuc2Zvcm06dXBwZXJjYXNlOyBsZXR0ZXItc3BhY2luZzouNXB4OyBvcGFjaXR5Oi44NTsgfQogIC5mcy10b3RhbCAudmFseyBmb250LXNpemU6MThweDsgZm9udC13ZWlnaHQ6ODAwOyB9CgogIC8qIFRvb2xiYXIgKi8KICAuZnMtdG9vbHN7IGRpc3BsYXk6ZmxleDsgZ2FwOjhweDsgYWxpZ24taXRlbXM6Y2VudGVyOyBwYWRkaW5nOjEwcHggMjJweDsgYmFja2dyb3VuZDojZmZmOyBib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5oYSk7IGZsZXgtd3JhcDp3cmFwOyB9CiAgLmZzLWJ0bnsgZGlzcGxheTppbmxpbmUtZmxleDsgYWxpZ24taXRlbXM6Y2VudGVyOyBnYXA6NnB4OyBib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmhhKTsgYmFja2dyb3VuZDojZmZmOyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IGJvcmRlci1yYWRpdXM6OHB4OyBwYWRkaW5nOjdweCAxMnB4OyBmb250LXNpemU6MTNweDsgZm9udC13ZWlnaHQ6NjAwOyBjdXJzb3I6cG9pbnRlcjsgfQogIC5mcy1idG46aG92ZXJ7IGJhY2tncm91bmQ6dmFyKC0tY2luemEtY2xhcm8pOyB9CiAgLmZzLWJ0bi5wcmltYXJ5eyBiYWNrZ3JvdW5kOnZhcigtLWF6dWwtZXNjdXJvKTsgY29sb3I6I2ZmZjsgYm9yZGVyLWNvbG9yOnZhcigtLWF6dWwtZXNjdXJvKTsgfQogIC5mcy1idG4ucHJpbWFyeTpob3ZlcnsgYmFja2dyb3VuZDojMTYyOTRhOyB9CiAgLmZzLWJ0bi53YXJueyBib3JkZXItY29sb3I6dmFyKC0tYXp1bC1tZWRpbyk7IGNvbG9yOnZhcigtLWF6dWwtbWVkaW8pOyB9CiAgLmZzLXRvb2xzIC5zcGFjZXJ7IGZsZXg6MTsgfQogIC5mcy1oaW50eyBmb250LXNpemU6MTJweDsgY29sb3I6dmFyKC0tY2luemEpOyB9CgogIC8qIFRhYnMgKi8KICAuZnMtdGFic3sgZGlzcGxheTpmbGV4OyBnYXA6MnB4OyBwYWRkaW5nOjAgMTRweDsgYmFja2dyb3VuZDojZmZmOyBib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5oYSk7IG92ZXJmbG93LXg6YXV0bzsgfQogIC5mcy10YWJ7IGRpc3BsYXk6ZmxleDsgYWxpZ24taXRlbXM6Y2VudGVyOyBnYXA6NnB4OyBib3JkZXI6bm9uZTsgYmFja2dyb3VuZDp0cmFuc3BhcmVudDsgcGFkZGluZzoxMnB4IDEycHg7IGN1cnNvcjpwb2ludGVyOyBmb250LXNpemU6MTNweDsgd2hpdGUtc3BhY2U6bm93cmFwOyBmb250LXdlaWdodDo1MDA7IGNvbG9yOnZhcigtLWNpbnphKTsgYm9yZGVyLWJvdHRvbTozcHggc29saWQgdHJhbnNwYXJlbnQ7IH0KICAuZnMtdGFiOmhvdmVyeyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IH0KICAuZnMtdGFiLm9ueyBmb250LXdlaWdodDo3MDA7IGNvbG9yOnZhcigtLWF6dWwtZXNjdXJvKTsgYm9yZGVyLWJvdHRvbS1jb2xvcjp2YXIoLS1henVsLW1lZGlvKTsgfQogIC5mcy10YWIgLmRvdHsgd2lkdGg6NnB4OyBoZWlnaHQ6NnB4OyBib3JkZXItcmFkaXVzOjZweDsgYmFja2dyb3VuZDp2YXIoLS1henVsLW1lZGlvKTsgZGlzcGxheTppbmxpbmUtYmxvY2s7IH0KCiAgLmZzLW1haW57IHBhZGRpbmc6MjJweDsgbWF4LXdpZHRoOjE2ODBweDsgbWFyZ2luOjAgYXV0bzsgfQogIC5mcy1oMnsgZm9udC1zaXplOjE4cHg7IGZvbnQtd2VpZ2h0OjgwMDsgbWFyZ2luOjAgMCAxNHB4OyB9CgogIC8qIENhcmRzICovCiAgLmNhcmR7IGJhY2tncm91bmQ6dmFyKC0tcGFwZWwpOyBib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmhhKTsgYm9yZGVyLXJhZGl1czoxMHB4OyB9CiAgLmNhcmRzeyBkaXNwbGF5OmZsZXg7IGdhcDoxNHB4OyBmbGV4LXdyYXA6d3JhcDsgbWFyZ2luLWJvdHRvbToxNHB4OyB9CiAgLnN0YXR7IHBhZGRpbmc6MTZweDsgZmxleDoxOyBtaW4td2lkdGg6MTkwcHg7IH0KICAuc3RhdCAubGJseyBmb250LXNpemU6MTJweDsgY29sb3I6dmFyKC0tY2luemEpOyBmb250LXdlaWdodDo2MDA7IHRleHQtdHJhbnNmb3JtOnVwcGVyY2FzZTsgbGV0dGVyLXNwYWNpbmc6LjRweDsgfQogIC5zdGF0IC5iaWd7IGZvbnQtc2l6ZToyNnB4OyBmb250LXdlaWdodDo4MDA7IG1hcmdpbi10b3A6NHB4OyB9CiAgLnN0YXQgLnN1YnsgZm9udC1zaXplOjEzcHg7IGNvbG9yOnZhcigtLWNpbnphKTsgbWFyZ2luLXRvcDoxcHg7IH0KICAuc3RhdCAubm90ZXsgZm9udC1zaXplOjExcHg7IGNvbG9yOnZhcigtLWNpbnphKTsgbWFyZ2luLXRvcDo0cHg7IH0KCiAgLyogVGFibGVzICovCiAgdGFibGUudGJseyB3aWR0aDoxMDAlOyBib3JkZXItY29sbGFwc2U6Y29sbGFwc2U7IGZvbnQtc2l6ZToxM3B4OyB9CiAgLnRibCB0aHsgYmFja2dyb3VuZDp2YXIoLS1jaW56YS1jbGFybyk7IGNvbG9yOnZhcigtLWNpbnphKTsgZm9udC13ZWlnaHQ6NjAwOyB0ZXh0LWFsaWduOnJpZ2h0OyBwYWRkaW5nOjlweCAxMnB4OyB9CiAgLnRibCB0aC5sLCAudGJsIHRkLmx7IHRleHQtYWxpZ246bGVmdDsgfQogIC50YmwgdGR7IHBhZGRpbmc6OHB4IDEycHg7IHRleHQtYWxpZ246cmlnaHQ7IGJvcmRlci10b3A6MXB4IHNvbGlkIHZhcigtLWxpbmhhKTsgfQogIC50YmwgdGZvb3QgdGQsIC50YmwgdHIudG90YWwgdGR7IGJvcmRlci10b3A6MnB4IHNvbGlkIHZhcigtLWF6dWwtZXNjdXJvKTsgZm9udC13ZWlnaHQ6ODAwOyB9CiAgLnNjcm9sbHsgb3ZlcmZsb3cteDphdXRvOyB9CgogIC5waWxseyBmb250LXNpemU6MTFweDsgZm9udC13ZWlnaHQ6NzAwOyBwYWRkaW5nOjJweCA4cHg7IGJvcmRlci1yYWRpdXM6MjBweDsgd2hpdGUtc3BhY2U6bm93cmFwOyBiYWNrZ3JvdW5kOmNvbG9yLW1peChpbiBzcmdiLCB2YXIoLS1henVsLW1lZGlvKSAxNSUsICNmZmYpOyBjb2xvcjp2YXIoLS1henVsLW1lZGlvKTsgfQogIC5iYW5uZXJ7IGRpc3BsYXk6ZmxleDsgZ2FwOjhweDsgYWxpZ24taXRlbXM6Y2VudGVyOyBwYWRkaW5nOjEwcHggMTRweDsgYm9yZGVyLXJhZGl1czoxMHB4OyBiYWNrZ3JvdW5kOnZhcigtLWF6dWwtY2xhcm8pOyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IGZvbnQtc2l6ZToxM3B4OyBib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmhhKTsgbWFyZ2luLWJvdHRvbToxMnB4OyB9CiAgLmJhbm5lci5lcnJ7IGJhY2tncm91bmQ6Y29sb3ItbWl4KGluIHNyZ2IsIHZhcigtLXZlcm1lbGhvKSA4JSwgI2ZmZik7IGJvcmRlci1jb2xvcjpjb2xvci1taXgoaW4gc3JnYiwgdmFyKC0tdmVybWVsaG8pIDMwJSwgI2ZmZik7IGNvbG9yOnZhcigtLXZlcm1lbGhvKTsgfQoKICAvKiBJbnB1dHMgKi8KICAuaW5weyBib3JkZXI6MXB4IHNvbGlkIHZhcigtLWxpbmhhKTsgYm9yZGVyLXJhZGl1czo2cHg7IHBhZGRpbmc6NXB4IDhweDsgZm9udC1zaXplOjEzcHg7IGNvbG9yOnZhcigtLWF6dWwtZXNjdXJvKTsgYmFja2dyb3VuZDojZmZmOyBmb250LWZhbWlseTppbmhlcml0OyB9CiAgLmlucDpmb2N1c3sgb3V0bGluZToycHggc29saWQgdmFyKC0tYXp1bC1tZWRpbyk7IG91dGxpbmUtb2Zmc2V0OjA7IH0KICAuaW5wLm51bXsgdGV4dC1hbGlnbjpyaWdodDsgfQogIC5pbnAucGN0eyB3aWR0aDo2NnB4OyB9CiAgLmlucC5zbWFsbHsgd2lkdGg6NTZweDsgfQogIC5yb3ctbGluZXsgZGlzcGxheTpmbGV4OyBqdXN0aWZ5LWNvbnRlbnQ6c3BhY2UtYmV0d2VlbjsgYWxpZ24taXRlbXM6Y2VudGVyOyBwYWRkaW5nOjdweCAwOyBib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5oYSk7IGdhcDoxMnB4OyB9CiAgLnJvdy1saW5lIHNwYW4ua3sgZm9udC1zaXplOjEzcHg7IGNvbG9yOnZhcigtLWNpbnphKTsgfQogIC5ncmlkMnsgZGlzcGxheTpncmlkOyBncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0KDMsMWZyKTsgZ2FwOjE2cHg7IGFsaWduLWl0ZW1zOnN0cmV0Y2g7IH0KICBAbWVkaWEgKG1heC13aWR0aDo5ODBweCl7IC5ncmlkMnsgZ3JpZC10ZW1wbGF0ZS1jb2x1bW5zOjFmcjsgfSB9CiAgLnNlYy10aXRsZXsgZm9udC13ZWlnaHQ6NzAwOyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IG1hcmdpbi1ib3R0b206OHB4OyB9CiAgLmNlbGwtaW5weyBib3JkZXI6bm9uZTsgYmFja2dyb3VuZDp0cmFuc3BhcmVudDsgZm9udC1mYW1pbHk6aW5oZXJpdDsgZm9udC1zaXplOjEyLjVweDsgY29sb3I6dmFyKC0tYXp1bC1lc2N1cm8pOyB3aWR0aDoxMDAlOyBtaW4td2lkdGg6OTBweDsgfQogIC5jZWxsLWlucDpmb2N1c3sgb3V0bGluZToycHggc29saWQgdmFyKC0tYXp1bC1tZWRpbyk7IGJvcmRlci1yYWRpdXM6NHB4OyB9CiAgLmxua3sgY29sb3I6dmFyKC0tYXp1bC1tZWRpbyk7IGN1cnNvcjpwb2ludGVyOyB0ZXh0LWRlY29yYXRpb246dW5kZXJsaW5lOyBiYWNrZ3JvdW5kOm5vbmU7IGJvcmRlcjpub25lOyBmb250LXNpemU6MTJweDsgcGFkZGluZzowOyB9CiAgLmljb25idG57IGJvcmRlcjpub25lOyBiYWNrZ3JvdW5kOnRyYW5zcGFyZW50OyBjdXJzb3I6cG9pbnRlcjsgY29sb3I6dmFyKC0tY2luemEpOyBmb250LXNpemU6MTVweDsgbGluZS1oZWlnaHQ6MTsgcGFkZGluZzo0cHg7IGJvcmRlci1yYWRpdXM6NnB4OyB9CiAgLmljb25idG46aG92ZXJ7IGJhY2tncm91bmQ6dmFyKC0tY2luemEtY2xhcm8pOyBjb2xvcjp2YXIoLS12ZXJtZWxobyk7IH0KICAubHVwYWJ0bnsgYm9yZGVyOm5vbmU7IGJhY2tncm91bmQ6dHJhbnNwYXJlbnQ7IGN1cnNvcjpwb2ludGVyOyBwYWRkaW5nOjNweDsgYm9yZGVyLXJhZGl1czo2cHg7IGRpc3BsYXk6aW5saW5lLWZsZXg7IGFsaWduLWl0ZW1zOmNlbnRlcjsganVzdGlmeS1jb250ZW50OmNlbnRlcjsgbGluZS1oZWlnaHQ6MDsgfQogIC5sdXBhYnRuOmhvdmVyeyBiYWNrZ3JvdW5kOnZhcigtLWNpbnphLWNsYXJvKTsgfQogIC5vYnNxeyBkaXNwbGF5OmlubGluZS1ibG9jazsgd2lkdGg6MTRweDsgaGVpZ2h0OjE0cHg7IGJvcmRlci1yYWRpdXM6M3B4OyBib3JkZXI6MS41cHggc29saWQgdmFyKC0tY2luemEpOyBiYWNrZ3JvdW5kOnRyYW5zcGFyZW50OyBib3gtc2l6aW5nOmJvcmRlci1ib3g7IH0KCiAgLmxlZ2VuZHsgZGlzcGxheTpmbGV4OyBmbGV4LWRpcmVjdGlvbjpjb2x1bW47IGdhcDo0cHg7IG1hcmdpbi10b3A6NnB4OyB9CiAgLmxlZ2VuZCAubGl7IGRpc3BsYXk6ZmxleDsgYWxpZ24taXRlbXM6Y2VudGVyOyBnYXA6N3B4OyBmb250LXNpemU6MTJweDsgY29sb3I6dmFyKC0tY2luemEpOyB9CiAgLmxlZ2VuZCAuc3d7IHdpZHRoOjEwcHg7IGhlaWdodDoxMHB4OyBib3JkZXItcmFkaXVzOjNweDsgZmxleDpub25lOyB9CgogIC50b2FzdHsgcG9zaXRpb246Zml4ZWQ7IGJvdHRvbToyMHB4OyBsZWZ0OjUwJTsgdHJhbnNmb3JtOnRyYW5zbGF0ZVgoLTUwJSk7IGJhY2tncm91bmQ6dmFyKC0tYXp1bC1lc2N1cm8pOyBjb2xvcjojZmZmOyBwYWRkaW5nOjEwcHggMTZweDsgYm9yZGVyLXJhZGl1czo4cHg7IGZvbnQtc2l6ZToxM3B4OyBib3gtc2hhZG93OjAgNnB4IDIwcHggcmdiYSgwLDAsMCwuMik7IG9wYWNpdHk6MDsgdHJhbnNpdGlvbjpvcGFjaXR5IC4yNXM7IHBvaW50ZXItZXZlbnRzOm5vbmU7IHotaW5kZXg6NTA7IH0KICAudG9hc3Quc2hvd3sgb3BhY2l0eToxOyB9CiAgQG1lZGlhIChwcmVmZXJzLXJlZHVjZWQtbW90aW9uOiByZWR1Y2UpeyAudG9hc3R7IHRyYW5zaXRpb246bm9uZTsgfSB9CgogIC8qIEluZm8gYmFyIChDYXBhKSAqLwogIC5pbmZvYmFyeyBkaXNwbGF5OmZsZXg7IGdhcDoyMnB4OyBmbGV4LXdyYXA6d3JhcDsgcGFkZGluZzoxMnB4IDE2cHg7IG1hcmdpbi1ib3R0b206MTRweDsgYmFja2dyb3VuZDp2YXIoLS1henVsLWVzY3Vybyk7IGNvbG9yOiNmZmY7IGJvcmRlci1yYWRpdXM6MTBweDsgfQogIC5pbmZvYmFyIC5peyBkaXNwbGF5OmZsZXg7IGZsZXgtZGlyZWN0aW9uOmNvbHVtbjsgfQogIC5pbmZvYmFyIC5pIC5reyBmb250LXNpemU6MTFweDsgdGV4dC10cmFuc2Zvcm06dXBwZXJjYXNlOyBsZXR0ZXItc3BhY2luZzouNHB4OyBvcGFjaXR5Oi44OyB9CiAgLmluZm9iYXIgLmkgLnZ7IGZvbnQtc2l6ZToxNXB4OyBmb250LXdlaWdodDo3MDA7IH0KICAuZnMtYmFkZ2V7IHRleHQtYWxpZ246cmlnaHQ7IH0KICAuZnMtYmFkZ2V7IGZvbnQtc2l6ZToxNHB4OyBmb250LXdlaWdodDo4MDA7IGxldHRlci1zcGFjaW5nOi41cHg7IGNvbG9yOiNmZmY7IH0KICAuZnMtYmFkZ2Ugc3BhbnsgZGlzcGxheTpibG9jazsgZm9udC1zaXplOjExcHg7IGZvbnQtd2VpZ2h0OjYwMDsgb3BhY2l0eTouODU7IGxldHRlci1zcGFjaW5nOi4zcHg7IH0KCiAgLyogTW9kYWwgKi8KICAuZnMtbW9kYWwtb3Z7IHBvc2l0aW9uOmZpeGVkOyBpbnNldDowOyBiYWNrZ3JvdW5kOnJnYmEoMTUsMjUsNDUsLjUpOyBkaXNwbGF5OmZsZXg7IGFsaWduLWl0ZW1zOmNlbnRlcjsganVzdGlmeS1jb250ZW50OmNlbnRlcjsgei1pbmRleDoxMDA7IHBhZGRpbmc6MjBweDsgfQogIC5mcy1tb2RhbHsgYmFja2dyb3VuZDojZmZmOyBib3JkZXItcmFkaXVzOjEycHg7IHdpZHRoOm1pbig2NDBweCwxMDAlKTsgbWF4LWhlaWdodDo4OHZoOyBkaXNwbGF5OmZsZXg7IGZsZXgtZGlyZWN0aW9uOmNvbHVtbjsgYm94LXNoYWRvdzowIDEycHggNDBweCByZ2JhKDAsMCwwLC4zKTsgfQogIC5mcy1tb2RhbC1oeyBwYWRkaW5nOjE2cHggMThweDsgZm9udC13ZWlnaHQ6ODAwOyBmb250LXNpemU6MTZweDsgY29sb3I6dmFyKC0tYXp1bC1lc2N1cm8pOyBib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5oYSk7IH0KICAuZnMtbW9kYWwtYnsgcGFkZGluZzoxNnB4IDE4cHg7IG92ZXJmbG93OmF1dG87IGZvbnQtc2l6ZToxNHB4OyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IH0KICAuZnMtbW9kYWwtZnsgcGFkZGluZzoxMnB4IDE4cHg7IGJvcmRlci10b3A6MXB4IHNvbGlkIHZhcigtLWxpbmhhKTsgZGlzcGxheTpmbGV4OyBnYXA6OHB4OyBqdXN0aWZ5LWNvbnRlbnQ6ZmxleC1lbmQ7IGZsZXgtd3JhcDp3cmFwOyB9CiAgLmZzLWpzb257IHdpZHRoOjEwMCU7IGhlaWdodDoyODBweDsgZm9udC1mYW1pbHk6dWktbW9ub3NwYWNlLENvbnNvbGFzLG1vbm9zcGFjZTsgZm9udC1zaXplOjEycHg7IGJvcmRlcjoxcHggc29saWQgdmFyKC0tbGluaGEpOyBib3JkZXItcmFkaXVzOjhweDsgcGFkZGluZzoxMHB4OyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IHJlc2l6ZTp2ZXJ0aWNhbDsgfQoKICAvKiBDYXBhIOKAlCBncmFkZSBkZSAzIGNvbHVuYXMgcGFyYSBhbGluaGFyIHR1ZG8gKi8KICAuY2FwYS1yb3czeyBkaXNwbGF5OmdyaWQ7IGdyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoMywxZnIpOyBnYXA6MTRweDsgYWxpZ24taXRlbXM6c3RyZXRjaDsgbWFyZ2luLWJvdHRvbToxNHB4OyB9CiAgLmNhcGEtc3BhbjJ7IGdyaWQtY29sdW1uOiBzcGFuIDI7IH0KICBAbWVkaWEgKG1heC13aWR0aDo4MjBweCl7IC5jYXBhLXJvdzN7IGdyaWQtdGVtcGxhdGUtY29sdW1uczoxZnI7IH0gLmNhcGEtc3BhbjJ7IGdyaWQtY29sdW1uOmF1dG87IH0gfQoKICAvKiBHcsOhZmljbyBkZSBmbHV4byAqLwogIC5jaGFydC13cmFweyBwb3NpdGlvbjpyZWxhdGl2ZTsgfQogIC5mcy10aXB7IHBvc2l0aW9uOmFic29sdXRlOyB0cmFuc2Zvcm06dHJhbnNsYXRlKC01MCUsLTEwMCUpOyBiYWNrZ3JvdW5kOnZhcigtLWF6dWwtZXNjdXJvKTsgY29sb3I6I2ZmZjsgZm9udC1zaXplOjExcHg7IGZvbnQtd2VpZ2h0OjYwMDsgcGFkZGluZzo2cHggOXB4OyBib3JkZXItcmFkaXVzOjZweDsgcG9pbnRlci1ldmVudHM6bm9uZTsgd2hpdGUtc3BhY2U6bm93cmFwOyBvcGFjaXR5OjA7IHRyYW5zaXRpb246b3BhY2l0eSAuMXM7IHotaW5kZXg6NTsgdGV4dC1hbGlnbjpsZWZ0OyBsaW5lLWhlaWdodDoxLjU7IG1hcmdpbi10b3A6LTZweDsgfQogIC50YmwuY29tcGFjdHsgZm9udC1zaXplOjEycHg7IH0KICAudGJsLmNvbXBhY3QgdGgsIC50YmwuY29tcGFjdCB0ZHsgcGFkZGluZzo2cHggNHB4OyB3aGl0ZS1zcGFjZTpub3dyYXA7IH0KICAudGJsLmNvbXBhY3QgdGQgLmNlbGwtaW5weyBtaW4td2lkdGg6NjBweDsgfQogIC50YmwuY29tcGFjdCB0ZCAuY2VsbC1pbnAuY29keyBtaW4td2lkdGg6NDhweDsgfQogIC50YmwuY29tcGFjdCB0ci5ncnAgdGR7IGJhY2tncm91bmQ6dmFyKC0tYXp1bC1jbGFybyk7IGJvcmRlci10b3A6MnB4IHNvbGlkIHZhcigtLWF6dWwtbWVkaW8pOyBib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1henVsLW1lZGlvKTsgfQogIC50YmwgdHIuZ3JwLXN1YiB0ZHsgYmFja2dyb3VuZDpjb2xvci1taXgoaW4gc3JnYiwgdmFyKC0tYXp1bC1jbGFybykgNDUlLCAjZmZmKTsgYm9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tYXp1bC1tZWRpbyk7IGZvbnQtd2VpZ2h0OjcwMDsgY29sb3I6dmFyKC0tYXp1bC1lc2N1cm8pOyB9CiAgLnRibCB0ci5ncnAtc3ViIHRkLmxibHsgdGV4dC10cmFuc2Zvcm06dXBwZXJjYXNlOyBmb250LXNpemU6MTFweDsgbGV0dGVyLXNwYWNpbmc6LjNweDsgY29sb3I6dmFyKC0tY2luemEpOyB9CiAgLmdycC10aXRsZXsgZm9udC13ZWlnaHQ6ODAwOyBjb2xvcjp2YXIoLS1henVsLWVzY3Vybyk7IGZvbnQtc2l6ZToxMy41cHg7IG1pbi13aWR0aDoyODBweDsgdGV4dC10cmFuc2Zvcm06dXBwZXJjYXNlOyBsZXR0ZXItc3BhY2luZzouMnB4OyB9CiAgLnRibC5jb21wYWN0IHRyLmFkZHJvdyB0ZHsgYmFja2dyb3VuZDojZmJmY2ZlOyB9CgogIC8qIC0tLS0gUmVmaW5hbWVudG9zIHZpc3VhaXMgLS0tLSAqLwogIC5jYXJkeyBib3gtc2hhZG93OjAgMXB4IDNweCByZ2JhKDIwLDM1LDY1LC4wNiksIDAgMXB4IDFweCByZ2JhKDIwLDM1LDY1LC4wNCk7IH0KICAuZnMtdG9weyBib3gtc2hhZG93OjAgMnB4IDEwcHggcmdiYSgyMCwzNSw2NSwuMjApOyBwb3NpdGlvbjpyZWxhdGl2ZTsgei1pbmRleDozOyB9CiAgLmZzLXRvb2xzeyBwb3NpdGlvbjpyZWxhdGl2ZTsgei1pbmRleDoyOyB9CiAgLmNhcmQtaGVhZHsgcGFkZGluZzoxMnB4IDE2cHg7IGJhY2tncm91bmQ6dmFyKC0tYXp1bC1lc2N1cm8pOyBjb2xvcjojZmZmOyBmb250LXdlaWdodDo3MDA7IGZvbnQtc2l6ZToxNHB4OyBsZXR0ZXItc3BhY2luZzouMnB4OyB9CiAgLnRibCB0ci5ncnAgdGR7IGJhY2tncm91bmQ6dmFyKC0tYXp1bC1jbGFybyk7IH0KICAudGJsIHRib2R5IHRyOm5vdCguZ3JwKTpub3QoLmFkZHJvdyk6bm90KC50b3RhbCk6aG92ZXIgdGR7IGJhY2tncm91bmQ6I2Y2ZjlmYzsgfQogIC5zdGF0IC5iaWd7IGxldHRlci1zcGFjaW5nOi0uM3B4OyB9CgogIC8qIC0tLS0gQXJyYXN0YXIgLyBjb3BpYXIgaXRlbnMgLS0tLSAqLwogIC5kcmFnLWhhbmRsZXsgY3Vyc29yOmdyYWI7IGNvbG9yOnZhcigtLWNpbnphKTsgZGlzcGxheTppbmxpbmUtZmxleDsgdmVydGljYWwtYWxpZ246bWlkZGxlOyBvcGFjaXR5Oi40NTsgbGluZS1oZWlnaHQ6MDsgfQogIC5kcmFnLWhhbmRsZTpob3Zlcnsgb3BhY2l0eToxOyBjb2xvcjp2YXIoLS1henVsLW1lZGlvKTsgfQogIC5kcmFnLWhhbmRsZTphY3RpdmV7IGN1cnNvcjpncmFiYmluZzsgfQogIHRyLmRyYWdnaW5nIHRkeyBvcGFjaXR5Oi41OyBiYWNrZ3JvdW5kOnZhcigtLWF6dWwtY2xhcm8pICFpbXBvcnRhbnQ7IH0KICB0ci5kcm9wLWJlZm9yZSB0ZHsgYm94LXNoYWRvdzogaW5zZXQgMCAycHggMCAwIHZhcigtLWF6dWwtbWVkaW8pOyB9CiAgdHIuZHJvcC1hZnRlciB0ZHsgYm94LXNoYWRvdzogaW5zZXQgMCAtMnB4IDAgMCB2YXIoLS1henVsLW1lZGlvKTsgfQogIC5pY29uYnRuIC5pY297IGRpc3BsYXk6aW5saW5lLWZsZXg7IGxpbmUtaGVpZ2h0OjA7IH0KICAuaWNvbmJ0bi5jb3B5OmhvdmVyeyBjb2xvcjp2YXIoLS1henVsLW1lZGlvKTsgfQo8L3N0eWxlPgo8L2hlYWQ+Cjxib2R5Pgo8ZGl2IGNsYXNzPSJmcy1hcHAiPgogIDxkaXYgY2xhc3M9ImZzLXRvcCI+CiAgICA8ZGl2IGNsYXNzPSJmcy1icmFuZCI+CiAgICAgIDxkaXYgY2xhc3M9ImZzLWxvZ28iIGlkPSJmcy1sb2dvIj48aW1nIHNyYz0iZGF0YTppbWFnZS9wbmc7YmFzZTY0LGlWQk9SdzBLR2dvQUFBQU5TVWhFVWdBQUFLQUFBQUNnQ0FZQUFBQ0x6MmN0QUFBZjdVbEVRVlI0MnUxOWVaaFU1Wm52Ny8yK1UxdFhWVmQzOWNhaTRzTHVnZ2dSeEExUW8vRk9SSTNzaUpnOGpvbWFSR2Z1VFRUaktHYWMwVEZqa2hudjNFeWU1S29zb2dJdVFhSnh5UlZYMUFBNkxoRVFFUkNCWHFxMzJxdk8rZDc3eHpuVk5HMUROOVRTWFZYbmV4NGVXYnJiT3VmOHpydjgzdC83dm9RQ0hBWUlnQUFBQW96dS8vWk9NRmpwRVdLa0l1MFVvZmdrQTN3Y0NNTWs0RFNZcWdqUXpCOWhuMk00eElBdWlkc1ZJOEhBQVFHeGgxbDlMb1RhSFdiKzdMeFFLTnpqV1VucnQ0b0tjTjhwbnovOGJrQXNCYWc3NkRaVlZ3ZElPQ1pyb0F1SU1FVUhUaU53blp1RVUvVDRmbVVES0NlbjUzMDFBQ1JacFFCcWxJU1BXZUV2Q25nMXlla3RVMXRiTzN1QU1hOUFwRUlBNzRPR0JxL1ErUktENkdvd0x2RUlHdUlFd1FBakNVQm5odXJsUWpuUEwwalptTUZlN3FzQWhJTUlUZ0FTaENRWUNjWDdCZUVWWnF4cEM3bGZub0hkaVF3UWx3SjhUeDVzQXVYRDFXYUF0N2xxeUFpbjVPdVpzTkJGTkZJQ1NEQ1FBaXN5TDRiWS9QcThXMlA3ZlAxeHNYblRsUlhpQ0FkSXVBblFBYVNadHdLOFVpbkhzZ210WCszTmwwWE0yVU5mRGNnNUZ2QStySzgvbVJnL1pxYnJmU1Q4Y1RDU2JJS09BVWsyMkFZbklnRW13R0JBdUltRUM0UW9xdzVCdkN3dDZGY1RHeHQzOVh6V0F3NUFCbWdOSU9ZQXhxYnE2b0JUYy82RUdMZFVrS2lNc0lJeVh5alJTeWhpbjhFTlJnV0FKU0I5SkJCajFVN2dYemNUUHppanVUbXlHcEN6YzJBTktWZFc3NE82SWQrUnpQZFhFSTJNTU1Ndy8xN1kxcTc0clNJQXBRSFNTNFE0ODlZMDh4MFRRMDNQNXNJYUhqTTRYZ1cwR1lEK2RtVmwwT2YwL05KRmRKME9JTW1zdzNhenBRcEV3MDJrQ1FBSnhiOXIweE0vbWRIUjBaN0JRc0VBbVBrZmJxcXZuK3BXOUVnRmliRWRyQXcyTTEvYjFaYSthMGFBaElpeDhYRUtjc21rbHYyYmp4V0VkS3haN3Z0MURVdWNqUDhqaUR4eFp0MGlqTzFUUGtEVVBVU2FZa1FTNEJzbXRUUStZU1dZUmpZY1pWL2dJd0tNRDJyci85RUxla1FIUEhGbXd3WWZ5cEZiMU9MTWhnNzJlWWtlMzFKVDl6K3RERm9lRFg4cmp0THlxZmRyNisrckpQbnpHTE5obUdtN3RCOUgyWUpRNmdBbm1JMUtvZjNpZzdxR2V5MExLUG9Md240QmNJTmxXcmZVRG5tZ2lzVHRIYXgwWldlNDlqRUJSQW9RRVZhNkgvUVBtMnNhL3BrQVkwTS9EUlAxdy9wcEJPaGJhb2ZjSFNCYUdtYVZWb0REUnA1OWVtYkpBakQ4SkxSMnBmOTBVcWo1Z2Y0a0pxS3ZiSmNBZlhOdHczZjloS1ZoMC9KcE52anMwNHNsSXdYSUNDdmRKK1MvYnFxcFh6QUQwRi90SXorZ3Zram1MWFYxMDl3c1h0Vk5mMis3WGZzYzhTaUFIV1lGSlptQU9IOVN5LzdOVnIxZjlkc0MzZzJJVHdCKzF6K3NScko0SEVSTzNVSzVmWXZ0MDFkTXFBTXNpRHdhcThlM0I0T1ZHVXoxMndKbStKd3ROZlZQQm9TYzA4SEs1dm5zYzlROFlZQklhMWZxMFVtaHB1c1B4eEdLSTRCdlFhVVFjenB0OE5ubkdIbkNNTFB1RjJMSmxwcjZXUVFZcTN2SmpFVlB2bThwd0Z1SERxMFZvQWVUek1wV3NkZ25DeXNvMGdBVDRhSDNBNEdxVDB3TkloM0pBb3A3QUJWTEdYZjVCUTFKV0VKRisxYmE1MWhEd2dTekNwQThuaDJ1MnkxRnRlZzFCbVR6SDNoenpkQXhUbElmTU9CUXhRUStva1AvVzJyYVpTN2F2aXlXQUROeklpMzRqRW5OelR1dHA2U0FickhkR29EbUFHb3oxRjBWUks1T3M4WTdTTjhyQVNJQ2lNQktBY3hnWFFjTW8rdlBwUlZRQ1FpM3EyZy92UTZvZ0pBVmJjcjRHUUhmVzkzTnNGSEcraEdndHRUV2p0SWdQMUtBVXcwbTJvVUlKTXpQeklZQlRpYWhra2xBS1pEREFYSzVJS3NDa0Q0L2hNY0RLdDZIOWJVZ0NnQTRrVUJ5NTA1QWlLS3Rra2pUa3NlVlJxZE9iR3pjbGNHY2RvZ3JadkZEcnhDdURsYkdvQkFaRUlHa0JLZlRNTUpoc0c1QUJpcmhHajBhbnROT2hlZTAwK0FaT3diT0VTTWdnOVdRZmo5RVJRVklLNjJrdmZIQlgyTHZIZjhBTFZnRE52UmlyWkxvbFVKV2RPckczd0w0V1FaelpJbEkrWXNSZ2FyMnFHdTdSbFNiNWdHMmZwYkZVL0U0VkN3R0dRekNOM1VxS2krNUNQN3BGOEk5ZWpUSTZleWozNnMwam9ySDhlbTA4NUhhdVJQazhRQktGZTJsT0loRWt0VlhMdUt4cHpVM1J4Z2diWU5wNmZTMm1HZFdKYUhPaXYwR3pQcVJwa0hGNGpEaU1iakhqRUZ3M2x4VVgzTTEzR1BHOUxnY1pjWjdSR1k4V0dLSkNCc0dTRXAwL09sRkpEN2RDcTI2Q213WXhYeEpJc1dzL0NTR3g0SExBS3pkQUVodGVxWkdwOVE4Rm9JSE1yRUFNL1JRSzl4alJxSHVCOTlIellMNWtGVlZYVmFORGNPTUJZbk1SS1JJWTZMK09RSHpKUW90WHdFU0paUFpNd0dzbUJjQldOdHMvaG40YTIzdDBBU0x6elFpcjI3K1pVR3ZtS1NFU2lRQVp0VGY5QU0wL0srL2h4WU1IclFFRnVESzViQlNJQ0VRKytBRGJKdHhNY2poS0ltd2dnSFdBTkxCYmM1VVl1UnBuWjJ0QWdEU3BKM3JGOEtyQTBiQndhZHBNTUpoYUhWMU9HWHRhZ3kvNzUraEJZTW1yY0lNa3JLc3dOYzloZzJ0ZUF3cUdpMFpTMDhXSmVNbFVhMDdQZE82S2lHS2VhWUVnUW84aFlvMERVWm5KOXpqeDJQMFMzOUM1U1VYSHdTZXBwVW1xZHdQOEpHVTBKdWIwZjdzSHlCOVBqUFdMWjBhc1hLWVNKc0pBT0p1UURCalNncWNxWVlVQ0h3U1JtY25QT1BIWS9Ueno4RjEwb2xnWFM5ZjRIVnp2d0RRK3RUVFNPM1pBM0k1UzQxWXA3VFpaWFEyQU5ESDFVTlBTRXZqUXcwVVNCY3EvaE1DbklqRE1XUW9Sci8wQXB3alJuUmxmYkJIQm9GMUhkdG1Yb3o0Ky84TjhsWVVNL1hTYXh6b0FDak4zSUtrR0MvU3BJL1ZRSlVGQXg4UllCaUExSERpc2tkczhQV2dYa0NFOEJ0dklMYmxmWWdTQTErM09CQ1NLTWh1ak5OSWlqRk9FT25NQmdyQS81R1UwTnZhY1B5dkhvUnY2cFNEYnRjK1hhRkg2SkZsWFdBczFla0tMaUtoTTQ4VXJIaFVJZWtXbzcwZGdjc3VRLzNOTjVtV3p3YmZRZXFGQ01rZG42UHo1VmRLTHZub09UQ1RBQWpta1lLSmppL1lUZFoxQ0w4Znh6MXcvNkVWakZ6R1Q0WUIxZzNUZ2hSVDhNNW1VVFMwYWhYMFVLaGt1TDgrTFA0SVFZd2dGMkFjTG1rYWpJNE8xSDMvYitFZU45WUVTSzc0TGFXNlhCWkpDZEtrR1ZNV2tRc2phYklDcmF2WFFGUlVGSHZaclg5Q0gwYWR4a0Nsa2UvNXVFUlFpUVNjSjU2SWhoLy95T1M2Y2dTK1RBSkRBSXh3R0xITm14SGR0QVdKN2R1aEgyZzBLeXlDQnZtY2ZmTitHSjFocFBmdE40VVdKV3o5MkJUQmdBR2ZSb0NYemVGdmViTVhKQVNNU0FTMXQvOEVXazFOenJMZXpNOUpmZmtsbW43elgraFl0eDdKTDc0QXA5Sm11bFZzbktJUUVCNVA2YnZlYmhwQWpmTnRHNGlnVWlrNGhnOUg3WFdMVGV1WExTZ3NpVHBKaVphSEg4Vyt1NVlpZldBL2hNOEg0Zk9aeFh2T2ZHbVJQVXhWRnNzcHlEQW5wRmRyaGNwOGF4WXVnR1BJa0p4WVAxWUtKQ1gyL2Z4ZTdQdW5lNkg1L2REcTZzeTRTU213dldDa1dQSXVvUldFWG5DNUVKdzdOeWV1SlFQZ0E3LzROK3k3NStkdzFOV0JNejBoOWtHeEw5SEplVXlqb2xGNEowK0M5NXdwWFJZeFcvQzFQZlUwdnJyemJqaHFhMDJ1ckR6Y2xnM0FZMGsrT0pWQ3pmejVabTlITmtDeDNHNXkxeTU4ZWV2ZlFYZ3JyRlRlWGlOWHpFZkxPL1Z5d2dtb3V2cXFMa0JtZTc3NjZSM1FXMEtRd1dyVDdSYTdWcTdNcmJlVzErU2pyUjFWU3haRHE4Mk9lc2w4Yit2alR5SzAra2xvZ1dvWUhSMmw0WUpjcnZJVDNCWUNnR3dZRU40SzFGeTdLTHVGSkJacHpicU96cGRmaHUvc0tWYWxRS0ZZaDhXUlZRa2dFa2pzMkFHT3g4c1doRnJlaU9kd0dMN3BGNkppNGtRelRqdlc1TVBpREVrSWpQanRiOHhZa290OGo2WXlhZi9ranMreGJmcEZCNit6RE9OWkxWL3hIK3M2YXE5ZFpQNCtGNVdQYmwxd1ZQU2xLTFBwcUhYVkt1ak5UU2FIV2FZMGtwYXY1TU05YWhRQ2wxK2UwN3B2U1ZnSXF4SmtkSGFpZGMxYUNKK3Y1SVVIQlFVZ1NRa2pHa1hWVlZkQ0JpcHpxM1l1aFlaenErV3kvUS9ya055eEUxcXd1cXdCS1BLaCtaT0JLZ1FYemora3dkbyszYmhSdzBETG84dEJEcTNzZVV5Ujh3YnpTQVQrR1JmQ00yNmNTVHdMZTc1bHo1NlB5TnNiRVgzM1hkUDlsamtQS1BJaDdLMVpmRzNKRFFuS2FjL0hzdVhnZE5yMkRqa0ZvQkJRc1JnOHA0NUQ1VVV6YzV0OGxNS3hZci9rRjd2UThmd0xrRDUvMlZ1L25BSXdNMDZ0ZXZac2t5aTJKbGZaQjRmb0VsdFhQUTY5dVJua2ROZ2VJbWNBSkFLbjA5RHE2bEF6YjY2ZGZCeG0zSWFLUk1xbTU2T2dBTXhVUGdLWFhBem5pU1BzNUtPMzVBTkErL3Jua2RpNnRheGs5NFd4Z05Zd29lQjFkdkp4T0hZQXpHaDVkQmxJYXNYWEpvREJURVFMQVNNV2crZk1DZkNmZjM3MnlVZG1KVUZKMUVZSnJFd2lQdnFYVFlodTNBamg4OW9DMmx3Q2tJakFpUVJxNXM4RE9SelpWejZzOVF1bFV2a2dxK3VoNWVGSG9PSnhhQjZQSGYvbERJQkVZS3ZqcmZxYWE3SkxQaXlybDI1cXd1N3YzUUNWU0FKU2xJdzdqMy8wTVdSbHBRMitYQUtRaElBZWlhQjYzbHc0aGpSa0x6clZOTFN0ZVFwdDY5ZEI4d1ZLNm1HSmlncWJsc28xQUZrcGtOdHRpazZ6c1ZRV1RjRzZqdFlubm9UbXI0THdsbGFzWkpQT3VRYWdFRkNSQ0h6VHBzRTM1ZXlzT3Q0eWZiNlp1WGpTNTdYYkxHMGFwaCtxam5UYVZMMVlDby9zYTZRcndYcmFkbFUyQVB2WjhYYlNTYWk2NHR2WjlmdGFOZExVN3Qzb2ZPa2xTTC9QRHRSdEFQWkhkaFZGOWF3cnpKVUtXVXp6N0txUlByRWFlbE16eU9HMG40b053SDZJVHYwKzFDeGFtQjFmbDZtUnh1TldqZFRteUd3QTlsTjA2anZ2WEhqT09EMnJ5Z2NiWm1iWStmSXJpSC95aVVsVjJHVXFPd3Z1TzJ0bEJCY3Y3Z0lSYWZJWUU1bk1QclNWNWFHZXNhbzhYMXV1aUJKZU9kR0hSOU9PT3ZtSXgrRWVNeHFCeXk2MUxLTElxamtuL3VsV2hGOTd2VFM3d3pLTHRzME5mZUIwR3RCMXFIUzZhNVJjNlk2ZVpFQkl5RUJsN2dCSVVzS0l4VkQ5bmF0TnJpNmJ1bStYUUhNVjlQWTJjOUpWS1hCLzNiYTdxMlFTUmp3T0dBcmtka0VMQnVHb3I0UGp1T1BncUs4M1E0NVMzWFZIQkNNY1J2dTY1NDRZVmgwVkFEbWRoaFlNSXJoZ2Z0WjFYNUlTUmtjSDJwOTZCdExyTFg3clp6WE9xMlFTUmpRS0lvSmorSEJVVEpvRTM5UXA4RTZlQk5mSVU2RFYxNWZOYW9yMlo5Y2h0UEl4YUZXSDMzV3NIZFdDbWZaMlZGOTFKZHlqUnBydVE0aXNLaDhkNjU5SFlzZm54ZDBiMjIyN3V4R0x3VEZzR0twbmZSdUJ2L2tiK004L0QxcDlmZSt4a1ZLbG0zQloxOVg0MEVObXdTSlhGcEJJZEhXOE1mTXhqOGdnYXpsMWFPVmpJRTBXclVDVE5LMExlSjd4NHhCY3VCREJPYlBoSEhFQ0Rsa2hZVjFmRjF0Z3JaTW9WZlUzYVJxaTcvMEZzVTJiSVh5K0k4YTYybEdKVHM4NERmNlpNN0trWGc0S05DTWJOL2I1QVFlcnV6VzN1NGZnR2prUzlUKzhHYldMRmtINGZRZUZCNWw3SkFTb0hGdFBWNnpzbC81UjYzZmROeDVIY000Y0NKY3JKL3ZkV2g5N0hDb1dnK1oyRjVYN0pTbWhZakZBU2pUOC9XMFk4bmUzUWF1ck8vaHlkUnVpaEhKc3ZoSUNla3VMMVhyYWQrTzkxdTgxQ3cwTnFKNTlUWGFUVHJzdlkxNjNydWdtQTVDbXdXaHZoMnYwYUl6NHo0ZmdPKy9jUTRGWDVocy9NN0Y5MjlQUElMWG5TMmkxUWJCdVpGY0pJU0dnd2hGVVhuWXBuQ2NjbjFYSFc4YlN0VDM5REZKZjdvVW9vbzFBcEduUVcxdmhPL2Rjakg3cFQvQ2RkKzdCN2U1RnRoWXNyM052ZEIydHF4NDNGMjByemtFbFJESEk1Y3pKdUkwdTBlbXFKMEF1WjlFa0h4bkw1Ny9nQXB5eTlrbklRTURlOUhtNDJQN2Q5eERidk1XazF2cmgzVVRmeVVjVTNyUE9nbS9hT1FmZjltd0c4N3oxTnFLYk4wTVdpZUtacElRUkRzTnordWs0K2NsVkI4Rm5MOWp1OVlRZWV3d3FtZXEzUnhCOWRyeWxrZ2d1bUEvU3RPeml0VXgydEh5RldaSXFCcGRsclptUVZWVTRhZm1qMElKQndBYmZZV1A3OUw3OTZQampDeEQrL3NmMldwL0p4OUJocUxyaTIxM3hEaC9yS2dJaGtQcnlTM1M4K0ZMUkxHTW1JdWl4R0U3KzdXL2dIanZHM3U3ZVovTHhORkw3OWgxVldWWHJhOGRiL2MwM3dURjBTSGFmMExJWWJhdlhRRzlzaEZZRWRWL1NOT2loVnRRc1hvVHEyZGZZNE92SEZvUFdKMWViTk4xUkdCZnRpR3NXUEI2b2FCVE52L3M5a00yQ2FXczdjY3VLbGNVeG1DZlRjbkRjY0F5LzkrZFp4YjQ5eTI4a0pFcUptYzVZdjhnYmJ5RzI1ZjJqTGl4b1IwUzJ5NFhtMy83T2JCVEtSVWpsOVlKY3JrRlB2V1NXN0F6NTEvdHp0dUd6Vk10dkdVRkt5N0pscHBjZ09xb3dUZXR6bjZiUG16T3hhRkVVNEszbDJoV1R6MExONGtWZFRWUFpGdVpWSW9IR1gvMGFuUy8vR1NvYUxZSXQ3a2Qza3J0MlFmcjlSKzNkdFA0a0VGeFdwVXh6M0VqRGJiZENXR1hDYkFESVZveTA5NmUzby9HaC80RG1yeXJKNlZqQzdUNG1ac09PcW50WkwxdHg1Z1JVemJvaUo1TytNbEt0anZYUFEvb0NFSUVBa0U2WEhnaVBrZFd3cDBqMkxEc21FcWhadE5ETTVySm9OKzIrZmt1NFhLai8wUzNRZ3RYUUd4dGh4R0lnSWpNWHlldzdMdlpmZzNKaGRaSEppRGlWZ3RiUWdLb3JaK1ZzdlN5SUFDSFFjT3VQTWU2OWQzRGNMeDZBZS9Rb0dPM3RNTUpoVTY1VnhyVmtHNERkclY4c0J1ODNKc041L1BGWktiNFA1NkljRFExbytQRVBNZmIxRFRqeDBVZmdPLzg4cUZnTWVsdGIxNVRaY2dPaURjQWVnOWI5R1ltVlVua1JzYkt1UTFSVUlEaHZEa2EvK0FKR3JWK0g0THk1QUJIMGxoWncyaUs4eTBSVGFDY2gzUWxWcHd2dThlUHoxN05MWklLcmk1UVc4Rjk0QWZ3WFhvRDRKMzlGYU1WS3RLMWRpOVR1UFNDUEI3S2l3a3hXU25pMG0yMEJ1N2xJNFhIRE1XeG8vdGRNWkVocEluTTZoRkx3bkRvZXg5My9MeGo3NXVzNDdvSDc0UjQxQ25wYkcxUWtjakJPdEFGWSttNlloQ3h3MWNYc0c0RlNZTU9BWThnUU5OeDJLOGErK1JwT1dyRU0vdk5LTzA2MEFYaElFaEpIYXQ4KzAwVVdtcWZMV0Rscm5JWHdlQkNjTXh1alhud2VvNTc3Z3hrbld2MFduRTZYVEp4b0E3RHJUaEJZVDZQanVmV21oUm1vdUN2am5qTnpWUmp3VDc4UUp5MTdCR00yL0JrTnQ5MXE4b2t0TGVCNEhDUmxVYnRuMmxMVHNNMUpORG9GWmtKNWRSRDJSaHF6WVdEazAydmhuMzZoYVdta0hIQkxrNm12Wm9DV1B0Q0l0alZyRUZyeEdHSWZmZ2dTQXNMbk0yVlJSVkJ2WjRDZElFb3hiN2NCMklzQ1duaTlPR25aSStiV3oweTFnbUd1alJqZ1JJbTdTY05VUEk3MjUvNkkwS1BMRUhuelRhaGtDdEx2NjlyWE1saUIyQjJBOHNZSzN3OGxVWTFoempTaXNoZFhhaG80a1VEYjJxZGdoRUp3SG4rYzJmY3JDQUNiNCtpNkw5TVppTUZIRm8wam5FNTRUaDJQbW9VTDREdjNQTENlUnZMem5UQkNJWkNtbVYySGczUjFtZ1NSQVlSc0MzaVllQkNLWVhSMFFBc0dVWG5wTjFGNy9STDRwMTk0YUJlWVZXWWIwUGw3R2JtWTlVSWt0bTVGYVBsS3RLNVppOVR1WFNDM3hTY0NwcWpZZHNIRk0rS09wQVNuZFJqaENNanBnRy9xRk5Rc3ZoWlZzNjZBckt3Y1BFRHNya2F4UGtlNnNSR3RUNnhHNjJPckJsMmNhQVB3R053ZU0wTkZJbUJkaDJmc1dGVFBtNHVhQmZQZ0hESGlzTlpvTU1TSm5FeWlmZDF6YUhuNFVZVGZlZ3VjVEVMNi9RTWFKOW9BekdhcWx6VWxWc1ZpMElZTVFkWC91QncxUzY2RGIrcVVROTN6UUFNeDgwSjBvMmdpYjd5QmxvZVhvZU9GRjZDM3RrSjR2YWJvTmt0SmxRM0FBZUxxVkNvRkZZNUFlQ3ZnUC84ODFDeTVEb0Z2WFdZdXBCN01jZUtubjZKbDJRcTBQZlUwVXJ0MlEzamNack5ZZ2VyT05nQno3WjZWZ2dxSHdjeW9PUDEwQkJjdVFIRCtYRGdhR2c1MWl3TnNGVE1DMjR6T1VXOXVRZXNUVHlDMGZDVmlIMzBFNFhLQlBKNjhKeXMyQVBPMUZSMkFpc1hNbHM3amowZlZWVmVpWnRGQ1ZKdzVZWEM1NTE3NHhJNzF6MlAvdjl5SHhQYnRFSDUvWGtGb0E3QkFzNkpWT0F3WkNLRHk0b3RRYy8wU0JDNjV1TXNkRHlyM25LbXc3TnVIejJaZGhjVFc3UkFWbnJ5NVl4dUFCWXdUV2RkaGhNTWdLVkZ4MWxtb3VYWWhxcS81ampsbnBoZjZaTUNBbUU2RG5FNUVOcjZEenk2OUhPVE9YLysyWFFrcE1EY25LeXBBVGlkU2UvYWc0N2svb3YyWlo1RnVhb0p6K0RCb3RiVUg2OUJxZ0tvc21aZkZNT0E2NFFSRU43NkR4S2VmbXNsVW5rQ1lxWVRZYXBoQ0JmOUtRWGk5MElMVlNPL2Zqd1AzM1k5dEY4ekVyaVhmUmZpMTEzdUlWQWVvanNzTU1NTjM3amw5VGphMTVWaEZhaEhaTUVCT3B6V2dLWTNRNDA5Z3g3ZG5ZZnVsMzBMb3NWVXdJcEZEZ1ZoSVdaaGxmWjBqVGl5WThNTHVDUm1vbUV2WEFTR2dWVmVEbVJGNTh5MkVON3dHejdoeENNNmZpK0NDK1daMzNnQlVXY2psc2dXcFpRUEVqSHYyK2FCVlZ5UDV4UmY0NnM2N3NQWGNDN0Q3cGxzUWZlOHZYM2ZQK1RiVWtiQU53TEoxejI0M3ROcGFHTkVvV243L01MWmYraTNzdVBKcXRELzdCM0F5bVYvMXN4VjNwdmZ1QlF4bEE3QnNnYWpySUNtaEJhdEJEZ2M2WDN3Sk8rY3Z3cWZUemtkbzJYSkxJTXQ1V3pLVDNMM0g1RU1LNE82MWNpR0hpOU5EbTFzblpWVVZRSVRFamgzWWRjT05jSTBhQmQrMGMzSStMRDN6c3hKYnQ0R2N6b0tNVWRaS252dGpCc2ZqeFgwSjNkZGM1S3RIMkFKN2F0OCtKSGZ1elBjZ1VSWUVBcmhkWXlCQnBTeXhkempnT3ZuazBoZ2RGNHNoY05tbHFQakc1TnlNRGU1bGdYajA3WTFJTnpVZGNjVnFybFphRTVPdUFlakl0RHVnaEt3aFNRbTlyUTIxMXkvQkNRLzllMm5zOW1BR1pmbzg4c1FCbWd1bUM3UlRuVGloQWR3dVlOckQwcHYxNGtUTnRZdEFEa2ZwVEJTd1hHV3VFeDhpUW1yWExuUysvQXFrUDc5ck5BaGdLOGNKYVlMb3ExS2RkT3I5eG1SNHAwNHhzMGFyM2xvcTYxQnpuZXlRRURqd3kxOURENFdnQllNRjRSdkJ0RWNEMDJlbGxvWms1andINTg3cFVxVFlPejZPdk9NdDh1WmJDQzFiRGxrVktOZ2FEV2I2WEJqZzdib1pBSXBTa1VHcFZBcU80Y05RZGRWVmg5QUw5dW5GOVFvQlBkU0szVCs0MlhMdkJZR0JTREl6cE5vaEpCbmJrb3BqR2tCY0FuRWdDUUVWaVNCdytiZmdhS2pQZnM1ektkTlRWank1NTVZZm1Vcm9BaXlRWklBbFFBYTRVMCtudDRvSkxTMmZnL0NGZzBva0ViRVc3TlFzbUY4YU1WKytFaGxsMGpoN2YzWW4ycDU2eW96N0NyTStqWjFFWUtiUHY5SFc5cFVnd0NEUUpxYzFzNzNZa3c4akdrWEZ4SW53VFoxcXU5OGpOQ1pCQ256MXN6dlIrT0N2VEVWT2dYYjNFYUFzckcwbVFBbkxMTDVoRVlGVTlCdTdrMGtFNTF3RFNGa1VHemtMQ2o2cnhxemljZXk2NFVZY2VPRGZ6S1Nqc0QzQlpLNCs0ZzJBVlF0V0tiVWg3QlJKQWJpVXlkRlFVU1lmeVNRY3c0YWgranRYNTMvTWJoRzJCcENtSWJGdEczYmZkQXNpcjc4QnJhNndXMHV0K0UrR2xZcEwxbDhIQU1FQVRlNXMvbHd4Tm5tSW1JclVEWlBGL1FVdS9TWWNRNGVhcmthSXNoKzgzclZ1UWdpMC9OOUhzUDJpYnlLNjhaMEJXWmxMZ1BJUU1STTJUbWh0M1h1MzlZVE1JSWw0alFZaUx2SzZiM0RSd3ZKTlBwUXBjTzBhYUdrQkwvcnVlOWd4Nnlyc3Z1bG1xRmdNc3JKeVFQWTFzNm4vSXdLZUJJRHBnTkNXV2hhUGxMNjJrK2hlU2ZBYXhlYUdNOG5IaEFud1RqbmI1TGV5MkY5V2xOVVJJa0FReUxJbnNHVCt6Yi83UGRxZld3OU9KTXhrd3hLK0RzUkFJZzJRWVZadEpPbFpDNENHZGcrZ1ZnTnlZbXZyVjV0ckc5YjVpUmFFbWZWaTBncWFsWTgwYW0vNEhrUUIreGtHbWI5RmF0OStKTGQvaHNoYmI2SHpsVDhqOXY0SFVOWTBMQkVJRFBTaWNPVWxJZHVWOGZTa3hzYW0xWUFrd05BT0VaQW8vRWRDWUY2eEthWFpNQ0Q5UG5ROC93SWliNzl0eXNuTElRRWhBZ3dEZWtzSTZlWm1wQThjZ043Y2JFcjNYUzZJaWdwb0hzOGhibm1nSHBFQUtNNUtGMEw3M3oxVk1Sa1RLUWhRVzJvYlh2RVJYUlJoTmlnVEh4WkxDQlNOV2plYWdMTFpja3ptcmhFcFRkV1B3M0Z3Q09YZ0NVRjBINUVXWnZYY1dTMU5WMlN3ZG9na2Y0MEZSaUoxZDVybFRGR0VqMUQ0L1dWS3ZiQ1pkMW5qMVFZYi8wa0FKWmtOc1BpbjdsaERUd0ZxQnBtYmErclhCSVM0cG9QWkVFVm1CZTB6eUx3U1lGU1JrTzFzTEovVTBuVGRha0RPQVl6RGRzVXhRQTZKbjhaWVJSMGxJbEN3ejBET2dnWkZXWFU0RGUxT0J1aVRIbmdTUFluQ05ZQTRvNmxwcDg1MHI4K2NaR2pZdDlJK3gzZ01Md21SVXJqcjlMWjlYNjRCeEQwOUNoMjlCVXkwR2hCMUFGWFZOcnptSlpwV2pBbUpmUWJjK2hsK0lobG10V0ZIUzlQRnN5MERoeU5ad016M3pnWjRCcUFMMXIrYll1NjBYYkY5amhKOHlnR0lPSE1ycGVuNk9ZQ3gxTVFQOTJzeUFsbms5SVJRYUZzU3VORkZRZ2piRmR1bm4vaVRnSElRVVlyNWV4TTdHbmN4SU84NWpNYmdzSVR6SE1CNEZkQW10VFErRVdianZnQUpqUUhkdnIvMjZlUG9sU1MwS0t0L25CeHFldlpWYy9pQmNhVDJ6Q05xdDZ6RlZjWUh0WFVyS2trdTZtQk9BM0RZOTlrK3ZaeDBGUWxIdTFLL254aHF2SUhOY3BzNkVxVXMrdXJmQktBWUVOdGJtcGQwS0xXK2lvUURRTnErMS9icENiNEFDVWM3akRWbmhocHZ0SnJjVkYvMUROR2ZKdUtsQUdZREtoNXl6dWxVeHZvQUNRY0R1cDJWMk1jYzZndTlpb1NqVXhtcnoyeHVtbWVCanZ2VFk5UXZhdVUxUzhxMUdKM3BtZkhvYWwrRjk1UXFFbWNtd1liVnAyOUxqMUdXVlE0V2dLb2lvWFVvNCtIUFFrMUxUalVORnMzb0oydHlWTUM1R3hCTExXVC9kMjM5ZlI2U3Q4ZFp3UUJzbnJBTWVUNE5rQzRpSkJUZk15SFV1RFRUVTNRMDNaVjBMRTBsbGhCSWJha2JzdGpGL0o4YWtTOXFhZ2lsYlExTDMrVUNNSHhFV29xNVBRbDhmMUpMNDVPckFUa2JVRWZiMm51c1lDRkx1R0JzcXE0LzNTUHB0eDRoenVsVUNzcTJoaVZ0OVNRZy9VSWd4cndocHRMZlB6c1UybVpsdTBZaFIvUXlXVHpoNUxhbWoxYTNORjRRVWNaZEdoRHpFMGsyc3grYnVDNGg0REhBbFVSU2dDSVJWbmVjMW54ZzV0bWgwTGErZUw1OFdjQ3ZTYmdBWUZOOS9lbE9SZmRxUkZkSUFGRm10bEp4WWJ2bW9uUzFDb0R3RVZHYUFZTjVyYzUwOTFtdEIvNUs1aitLYkxzb2N3VUtlaFdRTTZ4S3lZZjE5WmRBNFE1SllvWVRoQ2licmhrSE0yWWJqSU4zYUFkYkVucnBKWUVVR016OG9zSDhpd21ocGo5YjRKU1VJdzlIT1g1cnhGSUFtYnJmaDhINmkxblFEd0JjN2lQaFRvR1JZQVpiSDc0YkdHMUFEdHo0NlF6b1FJRDBFTUZoR28yWUl2b2pGUC9YbWFIRy85ZmI4eDEwQU15Y25oblJsdHJhVVc2U1Z4dU0yUXhNOUpJUURFWVNRSm9acXR2WFp1Wi9zZzFLNUhvcUtYZWpTS3hCYk1KQkJCY0FBaUhDeXBEQWUwUjRSaU4rYWt4VDA4N00xNjRCeEp3OHhQVjVmY2dXRUErWnR2QmhmZjBacE9STUJYVytBVDVMQU1QZEpCeDBrTncwZjVtVzBqNDVlc2lDQ0tKYjFxa0FKRmlsd0xSWGdOK1hnbDRWT2w0YjM5YjRjWGVQdGdhZ09YbE1LS2xBZGw1c0FNU01IbXFhVFVPSFZqalQ2WEZwRnVNRVlUd1lJd0UwTUtFR2pBb0NLbTM0NU9UK2Q0SVFFNHdXQnZZemFJY2dmQUlZMjJKdTk5WnBlL2Nlc3NmaVZVQ2JibnFsdkhjMy9YK25DemZWV2hPVG93QUFBQUJKUlU1RXJrSmdnZz09IiBhbHQ9IkZsb3cgU2lzdGVtIiAvPjwvZGl2PgogICAgICA8ZGl2PgogICAgICAgIDxoMT5GbG93IFNpc3RlbSDCtyBEYWRvcyBUw6ljbmljb3M8L2gxPgogICAgICAgIDxkaXYgY2xhc3M9ImZzLXN1YiIgaWQ9ImZzLXN1YiI+4oCUPC9kaXY+CiAgICAgIDwvZGl2PgogICAgPC9kaXY+CiAgICA8ZGl2IGNsYXNzPSJmcy1iYWRnZSI+VVNPIFTDiUNOSUNPPHNwYW4+c2VtIGRhZG9zIGNvbWVyY2lhaXM8L3NwYW4+PC9kaXY+CiAgPC9kaXY+CgogIDxkaXYgY2xhc3M9ImZzLXRvb2xzIj4KICAgIDxidXR0b24gY2xhc3M9ImZzLWJ0biBwcmltYXJ5IiBpZD0iYnRuLWFicmlyIj7irbEgQWJyaXIgZGFkb3MgdMOpY25pY29zPC9idXR0b24+CiAgICA8YnV0dG9uIGNsYXNzPSJmcy1idG4iIGlkPSJidG4teGxzIj7irbMgRXhwb3J0YXIgRXhjZWw8L2J1dHRvbj4KICAgIDxidXR0b24gY2xhc3M9ImZzLWJ0biIgaWQ9ImJ0bi1ub3ZvIj7vvIsgTGltcGFyPC9idXR0b24+CiAgICA8c3BhbiBjbGFzcz0ic3BhY2VyIj48L3NwYW4+CiAgICA8c3BhbiBjbGFzcz0iZnMtaGludCIgaWQ9ImZzLXN0YXR1cyI+QWJyYSBvIGFycXVpdm8gZGUgZGFkb3MgdMOpY25pY29zIGVudmlhZG8gcGVsbyBjb21lcmNpYWwuPC9zcGFuPgogICAgPGlucHV0IHR5cGU9ImZpbGUiIGlkPSJmaWxlLWltcG9ydCIgYWNjZXB0PSJhcHBsaWNhdGlvbi9qc29uLC5qc29uIiBoaWRkZW4gLz4KICA8L2Rpdj4KCiAgPGRpdiBjbGFzcz0iZnMtdGFicyIgaWQ9ImZzLXRhYnMiPjwvZGl2PgogIDxkaXYgY2xhc3M9ImZzLW1haW4iPjxkaXYgaWQ9ImZzLWNvbnRlbnQiPjwvZGl2PjwvZGl2PgogIDxkaXYgc3R5bGU9InRleHQtYWxpZ246Y2VudGVyOyBjb2xvcjp2YXIoLS1jaW56YSk7IGZvbnQtc2l6ZToxMXB4OyBwYWRkaW5nOjE2cHggMjJweDsiPkZsb3cgU2lzdGVtIMK3IERhZG9zIFTDqWNuaWNvcyDCtyB2MS4yLjA8L2Rpdj4KPC9kaXY+CjxkaXYgY2xhc3M9InRvYXN0IiBpZD0iZnMtdG9hc3QiPjwvZGl2PgoKPHNjcmlwdD4KInVzZSBzdHJpY3QiOwpjb25zdCBBUFBfVkVSU0lPTj0iMS4yLjAiOwovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KLy8gIEFQUCBERSBEQURPUyBUw4lDTklDT1Mg4oCUIEZsb3cgU2lzdGVtCi8vICBFeGNsdXNpdm8gZGEgZXF1aXBlIHTDqWNuaWNhLiBOw4NPIGNvbnTDqW0gbWFyZ2VucywgcHJlw6dvcywgdHJpYnV0b3MKLy8gIG5lbSBxdWFscXVlciBsw7NnaWNhIGNvbWVyY2lhbC4gU8OzIGNsaWVudGUsIGl0ZW5zIGUgY3VzdG9zLgovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KY29uc3QgVElQTyA9IHsKICBHUkFDTzoiRXF1aXBhbWVudG8gSW1wb3J0YWRvIChHcmFjbykiLCBNQVRFUklBTDoiTWF0ZXJpYWwgTmFjaW9uYWwiLAogIFNFUlZJQ09fRU5HOiJTZXJ2acOnbyDigJQgRW5nZW5oYXJpYSIsIFNFUlZJQ09fVEVDOiJTZXJ2acOnbyDigJQgVMOpY25pY28iLCBERVNQRVNBOiJEZXNwZXNhIiwKfTsKY29uc3QgRkFNSUxJQVNfUFJPSkVUTyA9IFsiU2FsYSBkZSBUaW50YXMiLCJUdWJ1bGHDp8OjbyIsIkNhYmluZSBkZSBBcGxpY2HDp8OjbyIsIkF1dG9tYcOnw6NvIiwiUGVyaWbDqXJpY29zIiwiU2VydmnDp29zIl07CmNvbnN0IEZBTUlMSUFfUkVQQVNTRSA9ICJJdGVucyBkZSBSZXBhc3NlIjsKY29uc3QgT1JERU0gPSBbLi4uRkFNSUxJQVNfUFJPSkVUTywgRkFNSUxJQV9SRVBBU1NFXTsKLy8gTm8gYXBwIHTDqWNuaWNvLCAiSXRlbnMgZGUgUmVwYXNzZSIgw6kgZXhpYmlkbyBjb21vICJJdGVucyBDb21wbGVtZW50YXJlcyIuCmNvbnN0IExBQkVMX0NPTVBMRU1FTlRBUiA9ICJJdGVucyBDb21wbGVtZW50YXJlcyI7CmZ1bmN0aW9uIGxhYmVsRmFtaWxpYShub21lKXsgcmV0dXJuIG5vbWU9PT1GQU1JTElBX1JFUEFTU0UgPyBMQUJFTF9DT01QTEVNRU5UQVIgOiBub21lOyB9CgpmdW5jdGlvbiBudW0odil7IGlmKHY9PT0iInx8dj09bnVsbCkgcmV0dXJuIDA7IGNvbnN0IG49dHlwZW9mIHY9PT0ibnVtYmVyIj92Ok51bWJlcih2KTsgcmV0dXJuIE51bWJlci5pc0Zpbml0ZShuKT9uOjA7IH0KY29uc3QgYnJsID0gbiA9PiAoTnVtYmVyLmlzRmluaXRlKG4pP246MCkudG9Mb2NhbGVTdHJpbmcoInB0LUJSIix7c3R5bGU6ImN1cnJlbmN5IixjdXJyZW5jeToiQlJMIn0pOwpjb25zdCBudW1CUiA9IG4gPT4gKE51bWJlci5pc0Zpbml0ZShuKT9uOjApLnRvTG9jYWxlU3RyaW5nKCJwdC1CUiIse21pbmltdW1GcmFjdGlvbkRpZ2l0czoyLG1heGltdW1GcmFjdGlvbkRpZ2l0czoyfSk7CgpmdW5jdGlvbiBoKHRhZywgYXR0cnMsIC4uLmtpZHMpewogIGNvbnN0IGU9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCh0YWcpOyBhdHRycz1hdHRyc3x8e307CiAgY29uc3QgaXNGaWVsZCA9IHRhZz09PSJpbnB1dCJ8fHRhZz09PSJzZWxlY3QifHx0YWc9PT0idGV4dGFyZWEiOwogIGZvcihjb25zdCBrIGluIGF0dHJzKXsKICAgIGNvbnN0IHY9YXR0cnNba107IGlmKHY9PW51bGwpIGNvbnRpbnVlOwogICAgaWYoaz09PSJjbGFzcyIpIGUuY2xhc3NOYW1lPXY7CiAgICBlbHNlIGlmKGs9PT0ic3R5bGUiKSBlLnNldEF0dHJpYnV0ZSgic3R5bGUiLHYpOwogICAgZWxzZSBpZihrPT09Imh0bWwiKSBlLmlubmVySFRNTD12OwogICAgZWxzZSBpZihrPT09InZhbHVlIiAmJiBpc0ZpZWxkKSBlLnZhbHVlPXY7CiAgICBlbHNlIGlmKGsuc2xpY2UoMCwyKT09PSJvbiIpIGUuYWRkRXZlbnRMaXN0ZW5lcihrLnNsaWNlKDIpLnRvTG93ZXJDYXNlKCksIHYpOwogICAgZWxzZSBlLnNldEF0dHJpYnV0ZShrLCB2KTsKICB9CiAgZm9yKGxldCBraWQgb2Yga2lkcy5mbGF0KCkpeyBpZihraWQ9PW51bGx8fGtpZD09PWZhbHNlKSBjb250aW51ZTsgZS5hcHBlbmRDaGlsZCh0eXBlb2Yga2lkPT09Im9iamVjdCI/a2lkOmRvY3VtZW50LmNyZWF0ZVRleHROb2RlKFN0cmluZyhraWQpKSk7IH0KICByZXR1cm4gZTsKfQoKZnVuY3Rpb24gaXRlbnNEZShmYW0peyBpZihmYW0mJkFycmF5LmlzQXJyYXkoZmFtLmdydXBvcykpIHJldHVybiBmYW0uZ3J1cG9zLmZsYXRNYXAoZz0+KGcmJmcuaXRlbnMpfHxbXSk7IHJldHVybiAoZmFtJiZmYW0uaXRlbnMpfHxbXTsgfQovLyBRdWFudGlkYWRlIGRvIGdydXBvIGRlIGVxdWlwYW1lbnRvczogbXVsdGlwbGljYSBvcyBpdGVucyBkbyBncnVwby4gQXVzZW50ZS8wID0gMS4KZnVuY3Rpb24gZ3J1cG9RdGQoZyl7IGNvbnN0IHE9bnVtKGcmJmcucXRkKTsgcmV0dXJuIHE+MD9xOjE7IH0KZnVuY3Rpb24gZ3J1cG9zTm9tZXMocHJlbSl7IHJldHVybiAoKHByZW0mJnByZW0uZ3J1cG9zKXx8W10pLm1hcChnPT5nLm5vbWUpLmZpbHRlcihCb29sZWFuKTsgfQoKLy8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09Ci8vICBNT0RFTE8gKyBJTVBPUlRBw4fDg08gKHJlZHV6IHF1YWxxdWVyIGFycXVpdm8gYSBkYWRvcyB0w6ljbmljb3MpCi8vID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQpmdW5jdGlvbiBlbXB0eUZhbWlsaWFzKCl7IGNvbnN0IGY9e307IGZvcihjb25zdCBuIG9mIE9SREVNKSBmW25dPXtncnVwb3M6W119OyByZXR1cm4gZjsgfQpmdW5jdGlvbiBlbXB0eVByb2plY3QoKXsgcmV0dXJuIHsKICBzY2hlbWFWZXJzaW9uOjEsIG1vZG86InRlY25pY28iLAogIG1ldGE6e2NsaWVudGU6IiIsIGNybToiIiwgcHJvamV0bzoiIiwgcmV2aXNhbzoiMCIsIHJlc3BvbnNhdmVsOiIiLCBwcmF6b0VudHJlZ2FEaWFzOjAsIHZhbGlkYWRlRGlhczowLCBkYXRhOm5ldyBEYXRlKCkudG9JU09TdHJpbmcoKS5zbGljZSgwLDEwKX0sCiAgcHJlbWlzc2FzOnsgZ3J1cG9zOltdIH0sIGZhbWlsaWFzOmVtcHR5RmFtaWxpYXMoKSwKfTsgfQovLyBHdWFyZGEgc8OzIGNhbXBvcyB0w6ljbmljb3Mg4oCUIG5hZGEgY29tZXJjaWFsIHNvYnJldml2ZSDDoCBpbXBvcnRhw6fDo28uCmZ1bmN0aW9uIHN0cmlwSXRlbShpdCl7IGl0PWl0fHx7fTsgcmV0dXJuIHtjb2RpZ286aXQuY29kaWdvfHwiIiwgZGVzY3JpY2FvOml0LmRlc2NyaWNhb3x8IiIsIHRpcG9NYXRlcmlhbDppdC50aXBvTWF0ZXJpYWx8fCIiLCBxdGQ6bnVtKGl0LnF0ZCksIHVuaWRhZGU6aXQudW5pZGFkZXx8IlVuIiwgY3VzdG9Vbml0Om51bShpdC5jdXN0b1VuaXQpLCBvYnNlcnZhY29lczppdC5vYnNlcnZhY29lc3x8IiJ9OyB9CmZ1bmN0aW9uIG1pZ3JhRmFtaWxpYXMocmF3RmFtKXsKICBjb25zdCBvdXQ9e307IHJhd0ZhbT1yYXdGYW18fHt9OwogIGZvcihjb25zdCBub21lIG9mIE9SREVNKXsgY29uc3QgcmY9cmF3RmFtW25vbWVdOyBsZXQgZ3J1cG9zPVtdOwogICAgaWYocmYgJiYgQXJyYXkuaXNBcnJheShyZi5ncnVwb3MpKSBncnVwb3M9cmYuZ3J1cG9zLm1hcChnPT4oe3RpdHVsbzooZyYmZy50aXR1bG8pfHwiIiwgcXRkOihnJiZnLnF0ZCE9bnVsbCk/bnVtKGcucXRkKToxLCBpdGVuczooKGcmJmcuaXRlbnMpfHxbXSkubWFwKHN0cmlwSXRlbSl9KSk7CiAgICBlbHNlIGlmKHJmICYmIEFycmF5LmlzQXJyYXkocmYuaXRlbnMpKSBncnVwb3MgPSByZi5pdGVucy5sZW5ndGg/W3t0aXR1bG86IiIsIHF0ZDoxLCBpdGVuczpyZi5pdGVucy5tYXAoc3RyaXBJdGVtKX1dOltdOwogICAgb3V0W25vbWVdPXtncnVwb3N9OwogIH0KICByZXR1cm4gb3V0Owp9CmZ1bmN0aW9uIGltcG9ydFRlY25pY28odGV4dCl7CiAgY29uc3QgcmF3ID0gdHlwZW9mIHRleHQ9PT0ic3RyaW5nIj9KU09OLnBhcnNlKHRleHQpOnRleHQ7IGNvbnN0IGJhc2U9ZW1wdHlQcm9qZWN0KCk7CiAgY29uc3QgZ3J1cG9zID0gKHJhdy5wcmVtaXNzYXMgJiYgQXJyYXkuaXNBcnJheShyYXcucHJlbWlzc2FzLmdydXBvcykpCiAgICA/IHJhdy5wcmVtaXNzYXMuZ3J1cG9zLm1hcChnPT4oe25vbWU6KGcmJmcubm9tZSl8fGd9KSkuZmlsdGVyKGc9Pmcubm9tZSkgOiBbXTsKICBjb25zdCBwcm9qID0gewogICAgc2NoZW1hVmVyc2lvbjoxLCBtb2RvOiJ0ZWNuaWNvIiwKICAgIG1ldGE6ey4uLmJhc2UubWV0YSwgLi4uKHJhdy5tZXRhfHx7fSl9LAogICAgcHJlbWlzc2FzOnsgZ3J1cG9zIH0sCiAgICBmYW1pbGlhczptaWdyYUZhbWlsaWFzKHJhdy5mYW1pbGlhcyksCiAgfTsKICAvLyBTZW0gZ3J1cG9zIGRlY2xhcmFkb3M/IERlcml2YSBhIGxpc3RhIGRvcyB0aXBvcyBlZmV0aXZhbWVudGUgdXNhZG9zLgogIGlmKCFwcm9qLnByZW1pc3Nhcy5ncnVwb3MubGVuZ3RoKXsgY29uc3Qgc2V0PW5ldyBTZXQoKTsKICAgIGZvcihjb25zdCBuIG9mIE9SREVNKSBmb3IoY29uc3QgaXQgb2YgaXRlbnNEZShwcm9qLmZhbWlsaWFzW25dKSkgaWYoaXQudGlwb01hdGVyaWFsKSBzZXQuYWRkKGl0LnRpcG9NYXRlcmlhbCk7CiAgICBwcm9qLnByZW1pc3Nhcy5ncnVwb3M9Wy4uLnNldF0ubWFwKG5vbWU9Pih7bm9tZX0pKTsgfQogIHJldHVybiBwcm9qOwp9CgovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KLy8gIEVTVEFETyArIElORlJBCi8vID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQpjb25zdCBMU19LRVk9ImZsb3dfdGVjbmljb192MSI7CmxldCBzdGF0ZSA9IHsgcHJvamVjdDpudWxsLCBhYmE6IkRBRE9TIiB9Owpjb25zdCAkc3ViPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJmcy1zdWIiKSwgJHRhYnM9ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImZzLXRhYnMiKSwKICAgICAgJGNvbnRlbnQ9ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImZzLWNvbnRlbnQiKSwgJHN0YXR1cz1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiZnMtc3RhdHVzIik7CgpmdW5jdGlvbiBhdXRvc2F2ZSgpeyB0cnl7IGxvY2FsU3RvcmFnZS5zZXRJdGVtKExTX0tFWSwgSlNPTi5zdHJpbmdpZnkoc3RhdGUucHJvamVjdCkpOyB9Y2F0Y2goZSl7fSB9CmZ1bmN0aW9uIHVwZGF0ZUhlYWRlcigpeyBjb25zdCBtPXN0YXRlLnByb2plY3QubWV0YTsgJHN1Yi50ZXh0Q29udGVudCA9IGAke20uY2xpZW50ZXx8IihzZW0gY2xpZW50ZSkifSDCtyBDUk0gJHttLmNybXx8IuKAlCJ9IMK3IFJldiAke20ucmV2aXNhb3x8IjAifWA7IH0KZnVuY3Rpb24gdG9hc3QobXNnKXsgY29uc3QgZWw9ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImZzLXRvYXN0Iik7IGVsLnRleHRDb250ZW50PW1zZzsgZWwuY2xhc3NMaXN0LmFkZCgic2hvdyIpOyBjbGVhclRpbWVvdXQoZWwuX3QpOyBlbC5fdD1zZXRUaW1lb3V0KCgpPT5lbC5jbGFzc0xpc3QucmVtb3ZlKCJzaG93IiksMjQwMCk7IH0KZnVuY3Rpb24gbW9kYWwodGl0bGUsIGJvZHlOb2RlLCBhY3Rpb25zKXsKICBjb25zdCBvdj1oKCJkaXYiLHtjbGFzczoiZnMtbW9kYWwtb3YiLCBvbkNsaWNrOmU9PnsgaWYoZS50YXJnZXQ9PT1vdikgY2xvc2UoKTsgfX0pOwogIGNvbnN0IGJveD1oKCJkaXYiLHtjbGFzczoiZnMtbW9kYWwifSk7CiAgYm94LmFwcGVuZENoaWxkKGgoImRpdiIse2NsYXNzOiJmcy1tb2RhbC1oIn0sIHRpdGxlKSk7CiAgY29uc3QgYm9keT1oKCJkaXYiLHtjbGFzczoiZnMtbW9kYWwtYiJ9KTsgYm9keS5hcHBlbmRDaGlsZChib2R5Tm9kZSk7IGJveC5hcHBlbmRDaGlsZChib2R5KTsKICBjb25zdCBmb290PWgoImRpdiIse2NsYXNzOiJmcy1tb2RhbC1mIn0pOwogIChhY3Rpb25zfHxbXSkuZm9yRWFjaChhPT4gZm9vdC5hcHBlbmRDaGlsZChoKCJidXR0b24iLHtjbGFzczoiZnMtYnRuIisoYS5wcmltYXJ5PyIgcHJpbWFyeSI6IiIpLCBvbkNsaWNrOigpPT57IGNvbnN0IGtlZXA9YS5vbkNsaWNrJiZhLm9uQ2xpY2soKTsgaWYoIWtlZXApIGNsb3NlKCk7IH19LCBhLmxhYmVsKSkpOwogIGJveC5hcHBlbmRDaGlsZChmb290KTsgb3YuYXBwZW5kQ2hpbGQoYm94KTsgZG9jdW1lbnQuYm9keS5hcHBlbmRDaGlsZChvdik7CiAgZnVuY3Rpb24gY2xvc2UoKXsgb3YucmVtb3ZlKCk7IH0KICByZXR1cm4geyBjbG9zZSB9Owp9CmZ1bmN0aW9uIGFza0NvbmZpcm0odGl0bGUsIG1zZywgb25ZZXMpewogIG1vZGFsKHRpdGxlLCBoKCJkaXYiLHt9LCBtc2cpLCBbIHsgbGFiZWw6IkNhbmNlbGFyIiB9LCB7IGxhYmVsOiJDb25maXJtYXIiLCBwcmltYXJ5OnRydWUsIG9uQ2xpY2s6KCk9Pnsgb25ZZXMoKTsgfSB9IF0pOwp9CgovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KLy8gIEFCQVMKLy8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09CmZ1bmN0aW9uIHJlbmRlclRhYnMoKXsKICAkdGFicy5yZXBsYWNlQ2hpbGRyZW4oKTsKICBjb25zdCB0YWJzPVt7aWQ6IkRBRE9TIixsYWJlbDoiRGFkb3MgZG8gcHJvamV0byJ9LCAuLi5PUkRFTS5tYXAobj0+KHtpZDpuLGxhYmVsOmxhYmVsRmFtaWxpYShuKX0pKV07CiAgLy8gRmFtw61saWFzIGNvbSBpdGVucyBmaWNhbSBlbSBuZWdyaXRvIOKAlCBtb3N0cmEgZGUgcmVsYW5jZSBvbmRlIGjDoSBlc2NvcG8uCiAgY29uc3QgY29tSXRlbnM9bmV3IFNldChPUkRFTS5maWx0ZXIobj0+aXRlbnNEZShzdGF0ZS5wcm9qZWN0LmZhbWlsaWFzW25dfHx7fSkubGVuZ3RoKSk7CiAgZm9yKGNvbnN0IHQgb2YgdGFicyl7CiAgICBjb25zdCBvbj1zdGF0ZS5hYmE9PT10LmlkOwogICAgY29uc3QgYnRuPWgoImJ1dHRvbiIse2NsYXNzOiJmcy10YWIiKyhvbj8iIG9uIjoiIiksIG9uQ2xpY2s6KCk9Pm9wZW5UYWIodC5pZCl9LCB0LmxhYmVsKTsKICAgIGlmKGNvbUl0ZW5zLmhhcyh0LmlkKSl7IGJ0bi5zdHlsZS5mb250V2VpZ2h0PSI4MDAiOyBidG4uc3R5bGUuY29sb3I9InZhcigtLWF6dWwtZXNjdXJvKSI7IH0KICAgICR0YWJzLmFwcGVuZENoaWxkKGJ0bik7CiAgfQp9CmZ1bmN0aW9uIG9wZW5UYWIoYWJhKXsKICBzdGF0ZS5hYmE9YWJhOyByZW5kZXJUYWJzKCk7CiAgY29uc3Qgbm9kZSA9IGFiYT09PSJEQURPUyIgPyByZW5kZXJEYWRvcygpIDogcmVuZGVyRmFtaWxpYShhYmEpOwogICRjb250ZW50LnJlcGxhY2VDaGlsZHJlbihub2RlKTsKfQoKLy8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09Ci8vICBEQURPUyBETyBQUk9KRVRPIChmaWNoYSBzb21lbnRlIGxlaXR1cmEgKyByZXN1bW8gZ2VyYWwpCi8vID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQpmdW5jdGlvbiByZW5kZXJEYWRvcygpewogIGNvbnN0IG1ldGE9c3RhdGUucHJvamVjdC5tZXRhLCB3cmFwPWgoImRpdiIpOwogIGNvbnN0IGNhcmQ9aCgiZGl2Iix7Y2xhc3M6ImNhcmQiLCBzdHlsZToicGFkZGluZzowOyBtYXgtd2lkdGg6NjQwcHg7IG92ZXJmbG93OmhpZGRlbjsgbWFyZ2luLWJvdHRvbToxNnB4In0pOwogIGNhcmQuYXBwZW5kQ2hpbGQoaCgiZGl2Iix7Y2xhc3M6ImNhcmQtaGVhZCJ9LCJEYWRvcyBkbyBwcm9qZXRvIikpOwogIGNvbnN0IGJvZHk9aCgiZGl2Iix7c3R5bGU6InBhZGRpbmc6NnB4IDE2cHggMTJweCJ9KTsKICBjb25zdCByb1Jvdz0obGJsLHYsbGFzdCk9PmgoImRpdiIse2NsYXNzOiJyb3ctbGluZSIsIHN0eWxlOmxhc3Q/ImJvcmRlci1ib3R0b206bm9uZSI6bnVsbH0sCiAgICBoKCJzcGFuIix7Y2xhc3M6ImsifSxsYmwpLCBoKCJzcGFuIix7c3R5bGU6ImZvbnQtd2VpZ2h0OjYwMDsgY29sb3I6dmFyKC0tYXp1bC1lc2N1cm8pOyB0ZXh0LWFsaWduOnJpZ2h0In0sIHYpKTsKICBib2R5LmFwcGVuZENoaWxkKHJvUm93KCJDbGllbnRlIiwgbWV0YS5jbGllbnRlfHwi4oCUIikpOwogIGJvZHkuYXBwZW5kQ2hpbGQocm9Sb3coIkNSTSBOwroiLCBtZXRhLmNybXx8IuKAlCIpKTsKICBib2R5LmFwcGVuZENoaWxkKHJvUm93KCJQcm9qZXRvIiwgbWV0YS5wcm9qZXRvfHwi4oCUIikpOwogIGJvZHkuYXBwZW5kQ2hpbGQocm9Sb3coIlJlc3BvbnPDoXZlbCIsIG1ldGEucmVzcG9uc2F2ZWx8fCLigJQiKSk7CiAgYm9keS5hcHBlbmRDaGlsZChyb1JvdygiUHJhem8gZGUgZW50cmVnYSIsIG51bShtZXRhLnByYXpvRW50cmVnYURpYXMpKyIgZGlhcyIpKTsKICBib2R5LmFwcGVuZENoaWxkKHJvUm93KCJWYWxpZGFkZSBkYSBwcm9wb3N0YSIsIG51bShtZXRhLnZhbGlkYWRlRGlhcykrIiBkaWFzIiwgdHJ1ZSkpOwogIGNhcmQuYXBwZW5kQ2hpbGQoYm9keSk7IHdyYXAuYXBwZW5kQ2hpbGQoY2FyZCk7CiAgd3JhcC5hcHBlbmRDaGlsZChyZW5kZXJSZXN1bW9UZWNuaWNvKCkpOwogIHdyYXAuYXBwZW5kQ2hpbGQoaCgiZGl2Iix7Y2xhc3M6ImZzLWhpbnQiLCBzdHlsZToibWFyZ2luLXRvcDoxMnB4In0sCiAgICAiQXJxdWl2byB0w6ljbmljbyDigJQgc29tZW50ZSBsZWl0dXJhLiBVc2UgYXMgYWJhcyBkYXMgZmFtw61saWFzIHBhcmEgY29uc3VsdGFyIG9zIG1hdGVyaWFpcyBxdWUgY29tcMO1ZW0gY2FkYSBmYW3DrWxpYS4iKSk7CiAgcmV0dXJuIHdyYXA7Cn0KLy8gVG9kb3Mgb3MgaXRlbnMgYWdydXBhZG9zIHBvciBUaXBvIGRlIGdydXBvIGRlIGl0ZW0sIGNvbSBDw5NESUdPIGFudGVzIGRhIGRlc2NyacOnw6NvLgpmdW5jdGlvbiByZW5kZXJSZXN1bW9UZWNuaWNvKCl7CiAgY29uc3QgcD1zdGF0ZS5wcm9qZWN0LCBwb3JUaXBvPW5ldyBNYXAoKTsKICBmb3IoY29uc3Qgbm9tZSBvZiBPUkRFTSl7IGNvbnN0IGZhbT1wLmZhbWlsaWFzW25vbWVdfHx7Z3J1cG9zOltdfTsKICAgIGZvcihjb25zdCBnIG9mIChmYW0uZ3J1cG9zfHxbXSkpeyBjb25zdCBncT1ncnVwb1F0ZChnKTsgZm9yKGNvbnN0IGl0IG9mIChnLml0ZW5zfHxbXSkpewogICAgICBjb25zdCB0PWl0LnRpcG9NYXRlcmlhbHx8IihzZW0gdGlwbykiOyBpZighcG9yVGlwby5oYXModCkpIHBvclRpcG8uc2V0KHQsW10pOwogICAgICBwb3JUaXBvLmdldCh0KS5wdXNoKHtpdCwgZmFtaWxpYTpub21lLCBncnVwbzpnLnRpdHVsb3x8IiIsIGdydXBvUXRkOmdxfSk7CiAgICB9IH0gfQogIGNvbnN0IGNhcmQ9aCgiZGl2Iix7Y2xhc3M6ImNhcmQiLCBzdHlsZToicGFkZGluZzowOyBvdmVyZmxvdzpoaWRkZW4ifSk7CiAgY2FyZC5hcHBlbmRDaGlsZChoKCJkaXYiLHtjbGFzczoiY2FyZC1oZWFkIn0sIlJlc3VtbyBnZXJhbCBwb3IgdGlwbyBkZSBncnVwbyBkZSBpdGVtIikpOwogIGlmKHBvclRpcG8uc2l6ZT09PTApeyBjYXJkLmFwcGVuZENoaWxkKGgoImRpdiIse2NsYXNzOiJtdXRlZCIsIHN0eWxlOiJwYWRkaW5nOjE4cHgifSwiTmVuaHVtIGl0ZW0uIEFicmEgdW0gYXJxdWl2byBkZSBkYWRvcyB0w6ljbmljb3MuIikpOyByZXR1cm4gY2FyZDsgfQogIGNvbnN0IHRib2R5PWgoInRib2R5Iik7IGxldCBncmFuZFF0ZD0wLCBncmFuZFRvdGFsPTAsIGdyYW5kSXRlbnM9MDsKICBjb25zdCBvcmRlbVRpcG9zPWdydXBvc05vbWVzKHAucHJlbWlzc2FzKTsKICBjb25zdCB0aXBvcz1bLi4ucG9yVGlwby5rZXlzKCldLnNvcnQoKGEsYik9PnsgY29uc3QgaWE9b3JkZW1UaXBvcy5pbmRleE9mKGEpLCBpYj1vcmRlbVRpcG9zLmluZGV4T2YoYik7IHJldHVybiAoaWE8MD8xZTk6aWEpLShpYjwwPzFlOTppYikgfHwgYS5sb2NhbGVDb21wYXJlKGIpOyB9KTsKICBmb3IoY29uc3QgdCBvZiB0aXBvcyl7CiAgICBjb25zdCBsaW5oYXM9cG9yVGlwby5nZXQodCk7IGxldCBzdWJUPTAsIHN1YlE9MDsKICAgIGNvbnN0IHJvd3M9bGluaGFzLm1hcCgoe2l0LGZhbWlsaWEsZ3J1cG8sZ3J1cG9RdGR9KT0+ewogICAgICBjb25zdCBxPW51bShpdC5xdGQpKihncnVwb1F0ZHx8MSksIGN1PW51bShpdC5jdXN0b1VuaXQpLCBjdD1xKmN1OyBzdWJUKz1jdDsgc3ViUSs9cTsKICAgICAgcmV0dXJuIGgoInRyIix7fSwKICAgICAgICBoKCJ0ZCIse2NsYXNzOiJsIG51bSIsIHN0eWxlOiJmb250LXdlaWdodDo3MDAifSwgaXQuY29kaWdvfHwi4oCUIiksCiAgICAgICAgaCgidGQiLHtjbGFzczoibCJ9LCBoKCJkaXYiLHtzdHlsZToiZm9udC13ZWlnaHQ6NjAwIn0sIGl0LmRlc2NyaWNhb3x8IuKAlCIpLAogICAgICAgICAgaCgiZGl2Iix7Y2xhc3M6Im11dGVkIiwgc3R5bGU6ImZvbnQtc2l6ZToxMXB4In0sIGxhYmVsRmFtaWxpYShmYW1pbGlhKSsoZ3J1cG8/KCIgwrcgIitncnVwbyk6IiIpKSksCiAgICAgICAgaCgidGQiLHtjbGFzczoibCBtdXRlZCIsIHN0eWxlOiJmb250LXNpemU6MTJweDsgbWF4LXdpZHRoOjI0MHB4OyB3aGl0ZS1zcGFjZTpub3JtYWwifSwgKGl0Lm9ic2VydmFjb2VzJiZTdHJpbmcoaXQub2JzZXJ2YWNvZXMpLnRyaW0oKSk/aXQub2JzZXJ2YWNvZXM6IuKAlCIpLAogICAgICAgIGgoInRkIix7Y2xhc3M6Im51bSJ9LCBxKSwKICAgICAgICBoKCJ0ZCIse2NsYXNzOiJudW0ifSwgYnJsKGN1KSksCiAgICAgICAgaCgidGQiLHtjbGFzczoibnVtIiwgc3R5bGU6ImZvbnQtd2VpZ2h0OjYwMCJ9LCBicmwoY3QpKSk7CiAgICB9KTsKICAgIGdyYW5kVG90YWwrPXN1YlQ7IGdyYW5kUXRkKz1zdWJROyBncmFuZEl0ZW5zKz1saW5oYXMubGVuZ3RoOwogICAgdGJvZHkuYXBwZW5kQ2hpbGQoaCgidHIiLHtjbGFzczoiZ3JwIn0sCiAgICAgIGgoInRkIix7Y2xhc3M6ImwiLCBjb2xzcGFuOiI1Iiwgc3R5bGU6ImZvbnQtd2VpZ2h0OjgwMDsgdGV4dC10cmFuc2Zvcm06dXBwZXJjYXNlOyBsZXR0ZXItc3BhY2luZzouMnB4In0sIHQrIiAgKCIrbGluaGFzLmxlbmd0aCsobGluaGFzLmxlbmd0aD09PTE/IiBpdGVtIjoiIGl0ZW5zIikrIikiKSwKICAgICAgaCgidGQiLHtjbGFzczoibnVtIiwgc3R5bGU6ImZvbnQtd2VpZ2h0OjgwMCJ9LCBicmwoc3ViVCkpKSk7CiAgICByb3dzLmZvckVhY2gocj0+dGJvZHkuYXBwZW5kQ2hpbGQocikpOwogIH0KICBjb25zdCBmb290PWgoInRmb290Iix7fSwgaCgidHIiLHtjbGFzczoidG90YWwifSwKICAgIGgoInRkIix7Y2xhc3M6ImwiLCBjb2xzcGFuOiIzIn0sIlRvdGFsIGdlcmFsIOKAlCAiK2dyYW5kSXRlbnMrIiBpdGVucyIpLAogICAgaCgidGQiLHtjbGFzczoibnVtIn0sIGdyYW5kUXRkKSwgaCgidGQiLHt9KSwgaCgidGQiLHtjbGFzczoibnVtIn0sIGJybChncmFuZFRvdGFsKSkpKTsKICBjYXJkLmFwcGVuZENoaWxkKGgoImRpdiIse2NsYXNzOiJzY3JvbGwifSwgaCgidGFibGUiLHtjbGFzczoidGJsIn0sCiAgICBoKCJ0aGVhZCIse30sIGgoInRyIix7fSwgaCgidGgiLHtjbGFzczoibCJ9LCJDw7NkaWdvIiksIGgoInRoIix7Y2xhc3M6ImwifSwiRGVzY3Jpw6fDo28iKSwgaCgidGgiLHtjbGFzczoibCJ9LCJPYnNlcnZhw6fDtWVzIiksIGgoInRoIix7fSwiUXRkIiksIGgoInRoIix7fSwiQ3VzdG8gdW5pdC4iKSwgaCgidGgiLHt9LCJDdXN0byB0b3RhbCIpKSksCiAgICB0Ym9keSwgZm9vdCkpKTsKICByZXR1cm4gY2FyZDsKfQoKLy8gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09Ci8vICBGQU3DjUxJQSAoc29tZW50ZSBsZWl0dXJhKQovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KZnVuY3Rpb24gcmVuZGVyRmFtaWxpYShub21lKXsKICBjb25zdCBwPXN0YXRlLnByb2plY3QsIGZhbT1wLmZhbWlsaWFzW25vbWVdfHx7Z3J1cG9zOltdfTsgY29uc3QgTkNPTFM9OTsKICBpZighQXJyYXkuaXNBcnJheShmYW0uZ3J1cG9zKSkgZmFtLmdydXBvcz1bXTsKICBjb25zdCB3cmFwPWgoImRpdiIpOyB3cmFwLmFwcGVuZENoaWxkKGgoImgyIix7Y2xhc3M6ImZzLWgyIn0sIGxhYmVsRmFtaWxpYShub21lKSkpOwogIHdyYXAuYXBwZW5kQ2hpbGQoaCgiZGl2Iix7Y2xhc3M6ImZzLWhpbnQiLCBzdHlsZToibWFyZ2luOi02cHggMCAxMnB4In0sIlNvbWVudGUgbGVpdHVyYSDigJQgYXJxdWl2byB0w6ljbmljbyBwYXJhIGNvbmZlcsOqbmNpYSBkZSBlc2NvcG8gZSBlc3RydXR1cmEuIikpOwoKICBmdW5jdGlvbiBvYnNCdXR0b24oaXQpewogICAgY29uc3Qgc3E9aCgic3BhbiIse2NsYXNzOiJvYnNxIn0pOwogICAgY29uc3QgaGFzPWl0Lm9ic2VydmFjb2VzJiZTdHJpbmcoaXQub2JzZXJ2YWNvZXMpLnRyaW0oKTsKICAgIHNxLnN0eWxlLmJhY2tncm91bmQ9aGFzPyJ2YXIoLS12ZXJkZSkiOiJ0cmFuc3BhcmVudCI7IHNxLnN0eWxlLmJvcmRlckNvbG9yPWhhcz8idmFyKC0tdmVyZGUpIjoidmFyKC0tY2luemEpIjsKICAgIGNvbnN0IGJ0bj1oKCJidXR0b24iLHtjbGFzczoibHVwYWJ0biIsIHRpdGxlOmhhcz8iVmVyIG9ic2VydmHDp8O1ZXMiOiJTZW0gb2JzZXJ2YcOnw7VlcyJ9LCBzcSk7CiAgICBidG4uYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCAoKT0+b3Blbk9icyhpdCkpOwogICAgcmV0dXJuIGJ0bjsKICB9CiAgY29uc3QgdHh0PSh2LGNscyk9PmgoInRkIix7Y2xhc3M6Y2xzfHwiIn0sICh2PT1udWxsfHx2PT09IiIpP2goInNwYW4iLHtjbGFzczoibXV0ZWQifSwi4oCUIik6U3RyaW5nKHYpKTsKCiAgY29uc3QgdGJvZHk9aCgidGJvZHkiKTsgY29uc3QgaXRlbVJlZnM9W107CiAgZnVuY3Rpb24gaXRlbVJvdyhnLCBnaSwgaXQsIGlpKXsKICAgIGNvbnN0IGN1c3RvVG90YWxDZWxsPWgoInRkIix7Y2xhc3M6Im51bSIsIHN0eWxlOiJmb250LXdlaWdodDo3MDAifSk7CiAgICBpdGVtUmVmcy5wdXNoKHtpdCwgZywgY3VzdG9Ub3RhbDpjdXN0b1RvdGFsQ2VsbH0pOwogICAgcmV0dXJuIGgoInRyIix7fSwKICAgICAgaCgidGQiLHtjbGFzczoibCBtdXRlZCJ9LChnaSsxKSsiLiIrKGlpKzEpKSwKICAgICAgdHh0KGl0LmNvZGlnbywibCIpLAogICAgICB0eHQoaXQuZGVzY3JpY2FvLCJsIiksCiAgICAgIGgoInRkIix7Y2xhc3M6ImwiLCBzdHlsZToidGV4dC1hbGlnbjpjZW50ZXIifSwgb2JzQnV0dG9uKGl0KSksCiAgICAgIHR4dChpdC50aXBvTWF0ZXJpYWwsImwiKSwKICAgICAgaCgidGQiLHtjbGFzczoibnVtIn0sIG51bShpdC5xdGQpKSwKICAgICAgdHh0KGl0LnVuaWRhZGV8fCJVbiIpLAogICAgICBoKCJ0ZCIse2NsYXNzOiJudW0ifSwgYnJsKG51bShpdC5jdXN0b1VuaXQpKSksCiAgICAgIGN1c3RvVG90YWxDZWxsKTsKICB9CiAgZnVuY3Rpb24gZ3J1cG9IZWFkKGcsIGdpKXsKICAgIGNvbnN0IGdxPWdydXBvUXRkKGcpOwogICAgcmV0dXJuIGgoInRyIix7Y2xhc3M6ImdycCJ9LAogICAgICBoKCJ0ZCIse2NsYXNzOiJsIiwgc3R5bGU6ImZvbnQtd2VpZ2h0OjgwMCJ9LCBnaSsxKSwKICAgICAgaCgidGQiLHtjbGFzczoibCIsIGNvbHNwYW46U3RyaW5nKE5DT0xTLTEpfSwgZy50aXR1bG8/IGcudGl0dWxvIDogaCgic3BhbiIse2NsYXNzOiJtdXRlZCIsIHN0eWxlOiJmb250LXdlaWdodDo2MDAifSwiKGdydXBvIHNlbSB0w610dWxvKSIpLAogICAgICAgIGdxIT09MSA/IGgoInNwYW4iLHtjbGFzczoibXV0ZWQiLCBzdHlsZToiZm9udC13ZWlnaHQ6NzAwOyBtYXJnaW4tbGVmdDoxMHB4OyBmb250LXNpemU6MTJweCJ9LCAiw5cgIitncSsiIChxdGQgZG8gZ3J1cG8pIikgOiBudWxsKSk7CiAgfQogIC8vIFN1YnRvdGFsIGRvIGdydXBvIOKAlCBtZXNtYSBsaW5oYSBkYXMgY29sdW5hcyBkb3MgaXRlbnMgKGN1c3RvIHRvdGFsIGRvIGdydXBvKS4KICBmdW5jdGlvbiBncnVwb1N1YihnKXsKICAgIGNvbnN0IGdxPWdydXBvUXRkKGcpOwogICAgbGV0IGN1c3RvPTA7IGZvcihjb25zdCBpdCBvZiAoZy5pdGVuc3x8W10pKSBjdXN0byArPSBudW0oaXQuY3VzdG9Vbml0KSpudW0oaXQucXRkKSpncTsKICAgIHJldHVybiBoKCJ0ciIse2NsYXNzOiJncnAtc3ViIn0sCiAgICAgIGgoInRkIix7Y2xhc3M6ImwgbGJsIiwgY29sc3BhbjpTdHJpbmcoTkNPTFMtMSl9LCAiVG90YWwgZG8gZ3J1cG8iKyhncSE9PTE/KCIgKMOXICIrZ3ErIikiKToiIikpLAogICAgICBoKCJ0ZCIse2NsYXNzOiJudW0ifSwgYnJsKGN1c3RvKSkpOwogIH0KICBmdW5jdGlvbiBidWlsZFJvd3MoKXsKICAgIHRib2R5LnJlcGxhY2VDaGlsZHJlbigpOyBpdGVtUmVmcy5sZW5ndGg9MDsKICAgIGlmKCFmYW0uZ3J1cG9zLmxlbmd0aCl7IHRib2R5LmFwcGVuZENoaWxkKGgoInRyIix7fSwgaCgidGQiLHtjbGFzczoibXV0ZWQiLCBjb2xzcGFuOlN0cmluZyhOQ09MUyksIHN0eWxlOiJ0ZXh0LWFsaWduOmNlbnRlcjsgcGFkZGluZzoyMnB4In0sIlNlbSBpdGVucyBuZXN0YSBmYW3DrWxpYS4iKSkpOyByZXR1cm47IH0KICAgIGZhbS5ncnVwb3MuZm9yRWFjaCgoZyxnaSk9PnsgaWYoIUFycmF5LmlzQXJyYXkoZy5pdGVucykpIGcuaXRlbnM9W107CiAgICAgIHRib2R5LmFwcGVuZENoaWxkKGdydXBvSGVhZChnLGdpKSk7CiAgICAgIGcuaXRlbnMuZm9yRWFjaCgoaXQsaWkpPT50Ym9keS5hcHBlbmRDaGlsZChpdGVtUm93KGcsZ2ksaXQsaWkpKSk7CiAgICAgIGlmKGcuaXRlbnMubGVuZ3RoKSB0Ym9keS5hcHBlbmRDaGlsZChncnVwb1N1YihnKSk7CiAgICB9KTsKICB9CiAgY29uc3QgdGhlYWQ9aCgidGhlYWQiLHt9LCBoKCJ0ciIse30sCiAgICBoKCJ0aCIse2NsYXNzOiJsIn0sIiMiKSwgaCgidGgiLHtjbGFzczoibCJ9LCJDw7NkaWdvIiksIGgoInRoIix7Y2xhc3M6ImwifSwiRGVzY3Jpw6fDo28iKSwgaCgidGgiLHtjbGFzczoibCIsIHN0eWxlOiJ0ZXh0LWFsaWduOmNlbnRlciJ9LCJPYnMiKSwgaCgidGgiLHtjbGFzczoibCJ9LCJUaXBvIGRlIG1hdGVyaWFsIiksCiAgICBoKCJ0aCIse30sIlF0ZCIpLCBoKCJ0aCIse30sIlVuaWRhZGUiKSwgaCgidGgiLHt9LCJDdXN0byB1bml0LiIpLCBoKCJ0aCIse30sIkN1c3RvIHRvdGFsIikpKTsKICBjb25zdCBmb290Q3VzdG9Ub3Q9aCgidGQiLHtjbGFzczoibnVtIn0pOwogIGNvbnN0IGZvb3Q9aCgidGZvb3QiLHt9LCBoKCJ0ciIse2NsYXNzOiJ0b3RhbCJ9LCBoKCJ0ZCIse2NsYXNzOiJsIiwgY29sc3BhbjoiOCJ9LCJUb3RhaXMg4oCUICIrbGFiZWxGYW1pbGlhKG5vbWUpKSwgZm9vdEN1c3RvVG90KSk7CiAgYnVpbGRSb3dzKCk7CiAgbGV0IGN1c3RvPTA7IGZvcihjb25zdCByZWYgb2YgaXRlbVJlZnMpeyBjb25zdCBjdD1udW0ocmVmLml0LmN1c3RvVW5pdCkqbnVtKHJlZi5pdC5xdGQpKmdydXBvUXRkKHJlZi5nKTsgY3VzdG8rPWN0OyByZWYuY3VzdG9Ub3RhbC50ZXh0Q29udGVudD1icmwoY3QpOyB9CiAgZm9vdEN1c3RvVG90LnRleHRDb250ZW50PWJybChjdXN0byk7CiAgd3JhcC5hcHBlbmRDaGlsZChoKCJkaXYiLHtjbGFzczoiY2FyZCBzY3JvbGwiLCBzdHlsZToicGFkZGluZzowIn0sIGgoInRhYmxlIix7Y2xhc3M6InRibCBjb21wYWN0Iiwgc3R5bGU6IndpZHRoOjEwMCUifSwgdGhlYWQsIHRib2R5LCBmb290KSkpOwogIHJldHVybiB3cmFwOwp9CmZ1bmN0aW9uIG9wZW5PYnMoaXQpewogIGNvbnN0IHRpdHVsbz0iT2JzZXJ2YcOnw7VlcyIrKGl0LmRlc2NyaWNhbz8oIiDigJQgIitpdC5kZXNjcmljYW8pOiIiKTsKICBpZighKGl0Lm9ic2VydmFjb2VzICYmIFN0cmluZyhpdC5vYnNlcnZhY29lcykudHJpbSgpKSl7CiAgICBtb2RhbCh0aXR1bG8sIGgoImRpdiIse2NsYXNzOiJtdXRlZCJ9LCJTZW0gb2JzZXJ2YcOnw7VlcyBwYXJhIGVzdGUgaXRlbS4iKSwgW3tsYWJlbDoiRmVjaGFyIiwgcHJpbWFyeTp0cnVlfV0pOyByZXR1cm47CiAgfQogIGNvbnN0IHRhPWgoInRleHRhcmVhIix7Y2xhc3M6ImZzLWpzb24iLCBzdHlsZToiaGVpZ2h0OjE4MHB4OyBmb250LWZhbWlseTppbmhlcml0OyBmb250LXNpemU6MTNweCJ9KTsKICB0YS52YWx1ZT1pdC5vYnNlcnZhY29lc3x8IiI7IHRhLnNldEF0dHJpYnV0ZSgicmVhZG9ubHkiLCJyZWFkb25seSIpOwogIG1vZGFsKHRpdHVsbywgaCgiZGl2Iix7fSwgaCgiZGl2Iix7Y2xhc3M6Im11dGVkIiwgc3R5bGU6Im1hcmdpbi1ib3R0b206OHB4OyBmb250LXNpemU6MTNweCJ9LCJPYnNlcnZhw6fDtWVzIGRvIGl0ZW0gKHNvbWVudGUgbGVpdHVyYSkuIiksIHRhKSwgW3tsYWJlbDoiRmVjaGFyIiwgcHJpbWFyeTp0cnVlfV0pOwp9CgovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KLy8gIEVYUE9SVEFSIEVYQ0VMIChDU1YpIOKAlCBpdGVucyBwb3IgZmFtw61saWEgKGPDs2RpZ28sIGRlc2NyacOnw6NvLCBxdGQsIGN1c3RvKQovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KZnVuY3Rpb24gZmlsZU5hbWUoc3VmKXsgY29uc3QgbT1zdGF0ZS5wcm9qZWN0Lm1ldGEsIHNhZmU9cz0+U3RyaW5nKHN8fCIiKS5yZXBsYWNlKC9bXlx3XC1dKy9nLCJfIikuc2xpY2UoMCw0MCl8fCJwcm9qZXRvIjsgcmV0dXJuIHNhZmUobS5jbGllbnRlKSsiX0NSTSIrc2FmZShtLmNybSkrIl9SZXYiK3NhZmUobS5yZXZpc2FvKSsoc3VmfHwiIik7IH0KZnVuY3Rpb24gY3N2Q2VsbCh2KXsgdj1TdHJpbmcodj09bnVsbD8iIjp2KTsgcmV0dXJuIC9bIjtcblxyXS8udGVzdCh2KSA/ICciJyt2LnJlcGxhY2UoLyIvZywnIiInKSsnIicgOiB2OyB9CmZ1bmN0aW9uIGV4cG9ydEV4Y2VsKCl7CiAgY29uc3QgcD1zdGF0ZS5wcm9qZWN0LCBTRVA9IjsiLCByb3dzPVtdOwogIHJvd3MucHVzaChbIkZhbcOtbGlhIiwiQ8OzZGlnbyIsIkRlc2NyacOnw6NvIiwiUXRkIiwiQ3VzdG8gdW5pdMOhcmlvIiwiQ3VzdG8gdG90YWwiXSk7CiAgbGV0IGdyYW5kVD0wLCBncmFuZEl0ZW5zPTAsIHRlbUl0ZW09ZmFsc2U7CiAgZm9yKGNvbnN0IG5vbWUgb2YgT1JERU0pewogICAgY29uc3QgZmFtPXAuZmFtaWxpYXNbbm9tZV18fHtncnVwb3M6W119OyBpZighaXRlbnNEZShmYW0pLmxlbmd0aCkgY29udGludWU7IHRlbUl0ZW09dHJ1ZTsKICAgIGxldCBzdWJUPTA7CiAgICBmb3IoY29uc3QgZyBvZiAoZmFtLmdydXBvc3x8W10pKXsgY29uc3QgZ3E9Z3J1cG9RdGQoZyk7IGZvcihjb25zdCBpdCBvZiAoZy5pdGVuc3x8W10pKXsgY29uc3QgcT1udW0oaXQucXRkKSpncSwgY3U9bnVtKGl0LmN1c3RvVW5pdCksIGN0PXEqY3U7IHN1YlQrPWN0OyBncmFuZFQrPWN0OyBncmFuZEl0ZW5zKys7CiAgICAgIHJvd3MucHVzaChbbGFiZWxGYW1pbGlhKG5vbWUpLCBpdC5jb2RpZ298fCIiLCBpdC5kZXNjcmljYW98fCIiLCBxLCBudW1CUihjdSksIG51bUJSKGN0KV0pOyB9IH0KICAgIHJvd3MucHVzaChbbGFiZWxGYW1pbGlhKG5vbWUpKyIg4oCUIHN1YnRvdGFsIiwiIiwiIiwiIiwiIixudW1CUihzdWJUKV0pOwogICAgcm93cy5wdXNoKFtdKTsKICB9CiAgaWYoIXRlbUl0ZW0peyB0b2FzdCgiTmFkYSBwYXJhIGV4cG9ydGFyIOKAlCBhYnJhIHVtIGFycXVpdm8gcHJpbWVpcm8uIik7IHJldHVybjsgfQogIHJvd3MucHVzaChbIlRPVEFMIEdFUkFMIiwiIixncmFuZEl0ZW5zKyIgaXRlbnMiLCIiLCIiLG51bUJSKGdyYW5kVCldKTsKICBjb25zdCBjc3Y9U3RyaW5nLmZyb21DaGFyQ29kZSgweEZFRkYpK3Jvd3MubWFwKHI9PnIubWFwKGNzdkNlbGwpLmpvaW4oU0VQKSkuam9pbigiXHJcbiIpOwogIGNvbnN0IGZuYW1lPWZpbGVOYW1lKCJfaXRlbnMiKSsiLmNzdiI7CiAgdHJ5ewogICAgY29uc3QgYmxvYj1uZXcgQmxvYihbY3N2XSx7dHlwZToidGV4dC9jc3Y7Y2hhcnNldD11dGYtOCJ9KTsgY29uc3QgdXJsPVVSTC5jcmVhdGVPYmplY3RVUkwoYmxvYik7CiAgICBjb25zdCBhPWgoImEiLHtocmVmOnVybCwgZG93bmxvYWQ6Zm5hbWV9KTsgZG9jdW1lbnQuYm9keS5hcHBlbmRDaGlsZChhKTsgYS5jbGljaygpOyBhLnJlbW92ZSgpOwogICAgc2V0VGltZW91dCgoKT0+VVJMLnJldm9rZU9iamVjdFVSTCh1cmwpLDEwMDApOyB0b2FzdCgiQmFpeGFkbzogIitmbmFtZSsiIChhYnJlIG5vIEV4Y2VsKSIpOwogIH1jYXRjaChlKXsKICAgIGNvbnN0IHRhPWgoInRleHRhcmVhIix7Y2xhc3M6ImZzLWpzb24ifSk7IHRhLnZhbHVlPWNzdjsKICAgIG1vZGFsKCJFeHBvcnRhciBpdGVucyAoRXhjZWwvQ1NWKSIsIGgoImRpdiIse30sIGgoImRpdiIse2NsYXNzOiJtdXRlZCIsIHN0eWxlOiJtYXJnaW4tYm90dG9tOjhweDsgZm9udC1zaXplOjEzcHgifSwiQ29waWUgbyBjb250ZcO6ZG8gZSBjb2xlIG51bSBhcnF1aXZvIC5jc3YsIG91IGFicmEgZGlyZXRvIG5vIEV4Y2VsLiIpLCB0YSksCiAgICAgIFsgeyBsYWJlbDoiQ29waWFyIiwgb25DbGljazooKT0+eyB0YS5mb2N1cygpOyB0YS5zZWxlY3QoKTsgdHJ5eyBkb2N1bWVudC5leGVjQ29tbWFuZCgiY29weSIpOyB0b2FzdCgiQ29waWFkby4iKTsgfWNhdGNoKF8peyB0b2FzdCgiU2VsZWNpb25lIGUgY29waWUgKEN0cmwrQykuIik7IH0gcmV0dXJuIHRydWU7IH0gfSwgeyBsYWJlbDoiRmVjaGFyIiwgcHJpbWFyeTp0cnVlIH0gXSk7CiAgfQp9CgovLyA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KLy8gIFRPT0xCQVIgKyBCT09UCi8vID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PQpmdW5jdGlvbiBzZXRQcm9qZWN0KHAsIG1zZyl7IHN0YXRlLnByb2plY3Q9cDsgc3RhdGUuYWJhPSJEQURPUyI7IGF1dG9zYXZlKCk7IHVwZGF0ZUhlYWRlcigpOyByZW5kZXJUYWJzKCk7IG9wZW5UYWIoIkRBRE9TIik7IGlmKG1zZykgdG9hc3QobXNnKTsgfQpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiYnRuLWFicmlyIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCAoKT0+ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoImZpbGUtaW1wb3J0IikuY2xpY2soKSk7CmRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJmaWxlLWltcG9ydCIpLmFkZEV2ZW50TGlzdGVuZXIoImNoYW5nZSIsIGU9PnsKICBjb25zdCBmaWxlPWUudGFyZ2V0LmZpbGVzWzBdOyBpZighZmlsZSkgcmV0dXJuOyBjb25zdCByZWFkZXI9bmV3IEZpbGVSZWFkZXIoKTsKICByZWFkZXIub25sb2FkPSgpPT57IHRyeXsgc2V0UHJvamVjdChpbXBvcnRUZWNuaWNvKHJlYWRlci5yZXN1bHQpLCAiRGFkb3MgdMOpY25pY29zIGFiZXJ0b3M6ICIrZmlsZS5uYW1lKTsgfQogICAgY2F0Y2goZXJyKXsgbW9kYWwoIkVycm8gYW8gYWJyaXIiLCBoKCJkaXYiLHt9LCAiTsOjbyBmb2kgcG9zc8OtdmVsIGxlciBvIGFycXVpdm86ICIrZXJyLm1lc3NhZ2UpLCBbe2xhYmVsOiJGZWNoYXIiLCBwcmltYXJ5OnRydWV9XSk7IH0gfTsKICByZWFkZXIucmVhZEFzVGV4dChmaWxlKTsgZS50YXJnZXQudmFsdWU9IiI7Cn0pOwpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiYnRuLXhscyIpLmFkZEV2ZW50TGlzdGVuZXIoImNsaWNrIiwgZXhwb3J0RXhjZWwpOwpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgiYnRuLW5vdm8iKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsICgpPT57CiAgYXNrQ29uZmlybSgiTGltcGFyIiwgIkZlY2hhciBvcyBkYWRvcyBhdHVhaXMgZSB2b2x0YXIgw6AgdGVsYSB2YXppYT8iLCAoKT0+IHNldFByb2plY3QoZW1wdHlQcm9qZWN0KCksIlRlbGEgbGltcGEuIikpOwp9KTsKCihmdW5jdGlvbiBib290KCl7CiAgdHJ5ewogICAgbGV0IHA9bnVsbDsKICAgIHRyeXsgY29uc3Qgc2F2ZWQ9bG9jYWxTdG9yYWdlLmdldEl0ZW0oTFNfS0VZKTsgaWYoc2F2ZWQpIHA9aW1wb3J0VGVjbmljbyhzYXZlZCk7IH1jYXRjaChlKXt9CiAgICBpZighcCkgcD1lbXB0eVByb2plY3QoKTsKICAgIHNldFByb2plY3QocCk7CiAgfWNhdGNoKGVycil7CiAgICAkY29udGVudC5yZXBsYWNlQ2hpbGRyZW4oaCgiZGl2Iix7Y2xhc3M6ImJhbm5lciBlcnIiLCBzdHlsZToiZGlzcGxheTpibG9jayJ9LAogICAgICBoKCJiIix7fSwiRmFsaGEgYW8gaW5pY2lhciBvIGFwcC4iKSwgaCgiZGl2Iix7c3R5bGU6Im1hcmdpbi10b3A6NnB4OyBmb250LWZhbWlseTptb25vc3BhY2U7IGZvbnQtc2l6ZToxMnB4In0sIFN0cmluZyhlcnImJmVyci5zdGFja3x8ZXJyKSkpKTsKICB9Cn0pKCk7Ci8vIEhvb2sgY2hhbWFkbyBwZWxvIEhUTUwgdMOpY25pY28gYXV0b2NvbnRpZG8gKFNhbHZhciBkYWRvcyB0w6ljbmljb3MpLgp3aW5kb3cuZmxvd0xvYWQ9ZnVuY3Rpb24oZCl7IHRyeXsgc2V0UHJvamVjdChpbXBvcnRUZWNuaWNvKGQpKTsgfWNhdGNoKGUpeyB0cnl7IHRvYXN0KCJFcnJvIGFvIGNhcnJlZ2FyOiAiK2UubWVzc2FnZSk7IH1jYXRjaChfKXt9IH0gfTsKd2luZG93LmFkZEV2ZW50TGlzdGVuZXIoImVycm9yIiwgZT0+eyB0cnl7IHRvYXN0KCJFcnJvOiAiK2UubWVzc2FnZSk7IH1jYXRjaChfKXt9IH0pOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+Cg==";
+// =====================================================================
+//  MOTOR DE PREÇO  (idêntico a engine/pricing.js — testado: 20/20)
+// =====================================================================
+const TIPO = {
+  GRACO:"Equipamento Importado (Graco)", MATERIAL:"Material Nacional",
+  SERVICO_ENG:"Serviço — Engenharia", SERVICO_TEC:"Serviço — Técnico", DESPESA:"Despesa",
+};
+const TIPOS = [TIPO.GRACO, TIPO.MATERIAL, TIPO.SERVICO_ENG, TIPO.SERVICO_TEC, TIPO.DESPESA];
+const FAMILIAS_PROJETO = ["Sala de Tintas","Tubulação","Cabine de Aplicação","Automação","Periféricos","Serviços"];
+const FAMILIA_REPASSE = "Itens de Repasse";
+const ORDEM = [...FAMILIAS_PROJETO, FAMILIA_REPASSE];
+
+function num(v){ if(v===""||v==null) return 0; const n=typeof v==="number"?v:Number(v); return Number.isFinite(n)?n:0; }
+// Cada grupo carrega alíquotas + mês de compra e mês de pagamento.
+// item.tipoMaterial referencia o nome do grupo.
+function grupoPorNome(nome, prem){ return (prem.grupos||[]).find(g=>g.nome===nome) || {icms:0,pisCofins:0,ipi:0,iss:0,mesCompra:1,mesPagamento:1}; }
+function gruposNomes(prem){ return (prem.grupos||[]).map(g=>g.nome).filter(Boolean); }
+// Tributo de venda unificado: ICMS×(1+IPI) + PIS/COFINS + ISS
+// (mercadoria: ISS=0; serviço: ICMS=IPI=0 — a mesma fórmula cobre os dois).
+function tributoVenda(tipo, prem){ const g=grupoPorNome(tipo,prem); return num(g.icms)*(1+num(g.ipi))+num(g.pisCofins)+num(g.iss); }
+// Reserva Administrativa: margem única que resume frete, encargos, despesas adm
+// e comissões (PJ e CLT). Sem fator de folha — já vem consolidada.
+function margemAdmPct(c){ return num(c.reservaAdministrativa); }
+// Margem de negócio EFETIVA do item: override individual (it.margemNegocio) ou a global das premissas.
+function temOverrideMargem(it){ return !!(it && it.margemNegocio!=null && it.margemNegocio!==""); }
+function margemNegocioItem(it, prem){ return temOverrideMargem(it) ? num(it.margemNegocio) : num(prem.comerciais.margemNegocio); }
+function margemItem(it, prem, ehRepasse){ return ehRepasse ? num(prem.comerciais.margemRepasse) : margemNegocioItem(it, prem); }
+function stackComercial(c, ehRepasse){ const m = ehRepasse?num(c.margemRepasse):num(c.margemNegocio); return m + margemAdmPct(c); }
+function divisor(tipo, prem, ehRepasse){ return 1 - (tributoVenda(tipo, prem) + stackComercial(prem.comerciais, ehRepasse)); }
+function divisorItem(it, prem, ehRepasse){ return 1 - (tributoVendaEfetivo(it, prem) + margemItem(it, prem, ehRepasse) + margemAdmPct(prem.comerciais)); }
+function custoLiqUnit(it){ const c=num(it.custoUnit); return c*(1-num(it.icms))*(1-num(it.pisCofins)); }
+// Quantidade do grupo de equipamentos: multiplica os itens do grupo. Ausente/0 = 1.
+function grupoQtd(g){ const q=num(g&&g.qtd); return q>0?q:1; }
+function calcItem(it, prem, ehRepasse, mult){
+  const m=(mult==null||mult<=0)?1:mult;
+  const clu=custoLiqUnit(it), qtd=num(it.qtd)*m, custoTotal=clu*qtd;
+  const div=divisorItem(it, prem, ehRepasse);
+  const precoUnit = (div>0 && clu) ? clu/div : 0;
+  const precoTotal = precoUnit*qtd;
+  return { custoLiqUnit:clu, qtd, custoTotal, divisor:div, divisorValido:div>0, precoUnit, precoTotal, margem:precoTotal-custoTotal, mc: precoTotal?(precoTotal-custoTotal)/precoTotal:0,
+    margemNegocio: ehRepasse?num(prem.comerciais.margemRepasse):margemNegocioItem(it, prem), override: !ehRepasse && temOverrideMargem(it) };
+}
+// Itens de uma família (achatando os grupos de equipamentos; tolera modelo antigo).
+function itensDe(fam){ if(fam&&Array.isArray(fam.grupos)) return fam.grupos.flatMap(g=>(g&&g.itens)||[]); return (fam&&fam.itens)||[]; }
+function calcFamilia(nome, fam, prem){
+  const ehRepasse = nome===FAMILIA_REPASSE;
+  let custo=0, preco=0; const linhas=[];
+  if(fam && Array.isArray(fam.grupos)){
+    for(const g of fam.grupos){ const gq=grupoQtd(g); for(const it of (g.itens||[])){ const r=calcItem(it,prem,ehRepasse,gq); custo+=r.custoTotal; preco+=r.precoTotal; linhas.push(r); } }
+  } else {
+    for(const it of itensDe(fam)){ const r=calcItem(it,prem,ehRepasse); custo+=r.custoTotal; preco+=r.precoTotal; linhas.push(r); }
+  }
+  const margem=preco-custo; return { nome, ehRepasse, linhas, custo, preco, margem, mc: preco?margem/preco:0 };
+}
+function calcTotais(project){
+  rebuildOcIndex(project);
+  const { premissas, familias } = project; const resumo={};
+  for(const n of ORDEM) resumo[n]=calcFamilia(n, familias[n], premissas);
+  const proj = FAMILIAS_PROJETO.reduce((a,n)=>({custo:a.custo+resumo[n].custo, preco:a.preco+resumo[n].preco}),{custo:0,preco:0});
+  proj.margem=proj.preco-proj.custo; proj.mc=proj.preco?proj.margem/proj.preco:0;
+  const repasse=resumo[FAMILIA_REPASSE];
+  const precoTotal=proj.preco+repasse.preco, custoTotal=proj.custo+repasse.custo;
+  const com=premissas.comerciais, admPct=margemAdmPct(com);
+  // Margem de negócio embutida (R$) = Σ preço × margem de cada item (só famílias do projeto).
+  // Com margens individuais, projetoPct passa a ser a média ponderada pelos preços.
+  let negRs=0; for(const n of FAMILIAS_PROJETO) for(const r of resumo[n].linhas) negRs += r.precoTotal * r.margemNegocio;
+  // Impostos de venda embutidos (R$), sobre todo o projeto (inclui repasse).
+  let impostosRs=0;
+  for(const n of ORDEM){ const fam=familias[n]||{}; const ehRep=n===FAMILIA_REPASSE;
+    for(const g of (fam.grupos||[])){ const gq=grupoQtd(g); for(const it of (g.itens||[])){ const r=calcItem(it,premissas,ehRep,gq); impostosRs += r.precoTotal*tributoVendaEfetivo(it,premissas); } } }
+  const reservaAdmTotalRs = admPct*precoTotal;
+  const brutaRs = precoTotal-custoTotal, brutaPct = precoTotal?brutaRs/precoTotal:0;   // Margem Bruta = preço − custo líquido
+  const mcRs = brutaRs - impostosRs - reservaAdmTotalRs, mcPct = precoTotal?mcRs/precoTotal:0; // Margem de Contribuição
+  const margens={ projetoPct: proj.preco?negRs/proj.preco:num(com.margemNegocio), projetoRs:negRs,
+    admPct, admRs:admPct*proj.preco, globalPct:brutaPct, globalRs:brutaRs,
+    brutaPct, brutaRs, impostosRs, impostosPct: precoTotal?impostosRs/precoTotal:0,
+    reservaAdmTotalRs, mcPct, mcRs };
+  return { resumo, proj, repasse, precoTotal, custoTotal, margens };
+}
+// Conta/limpa margens individuais (overrides) dos itens do projeto.
+function contarOverrides(project){ let n=0; for(const nome of FAMILIAS_PROJETO) for(const it of itensDe(project.familias[nome]||{})) if(temOverrideMargem(it)) n++; return n; }
+function limparOverrides(project){ for(const nome of ORDEM) for(const it of itensDe(project.familias[nome]||{})) if(it) delete it.margemNegocio; }
+// Ajuste reverso: valor do projeto (total ou com IPI) para uma margem de negócio global hipotética.
+function valorProjetoComMargem(project, mGlobal, usarIPI){
+  const prem=project.premissas; let total=0, comIPI=0;
+  for(const nome of ORDEM){ const fam=project.familias[nome]||{}; const ehRep=nome===FAMILIA_REPASSE;
+    for(const g of (fam.grupos||[])){ const gq=grupoQtd(g); for(const it of (g.itens||[])){
+      const margem = ehRep ? num(prem.comerciais.margemRepasse) : (temOverrideMargem(it)?num(it.margemNegocio):mGlobal);
+      const div = 1 - (tributoVendaEfetivo(it,prem) + margem + margemAdmPct(prem.comerciais));
+      const clu=custoLiqUnit(it), q=num(it.qtd)*gq;
+      const preco = (div>0 && clu) ? clu/div*q : 0;
+      total += preco; comIPI += preco*(1+ipiEfetivo(it,prem));
+    } } }
+  return usarIPI ? comIPI : total;
+}
+// Resolve a margem de negócio global que faz o projeto bater um valor-alvo (só itens sem override).
+function resolverMargemNegocio(project, alvo, usarIPI){
+  const prem=project.premissas; let hi=Infinity, temVar=false;
+  for(const nome of FAMILIAS_PROJETO) for(const it of itensDe(project.familias[nome]||{})){ if(temOverrideMargem(it)) continue; temVar=true;
+    hi=Math.min(hi, 1 - tributoVendaEfetivo(it,prem) - margemAdmPct(prem.comerciais)); }
+  if(!temVar) return { ok:false, motivo:"Nenhum item usa a margem padrão — todos têm margem individual. Redefina as margens dos itens para poder ajustar pelo valor total." };
+  let lo=-3, hiB=hi-1e-4;
+  if(alvo>=valorProjetoComMargem(project,hiB,usarIPI)) return { ok:true, m:hiB, aviso:"máximo" };
+  if(alvo<=valorProjetoComMargem(project,lo,usarIPI)) return { ok:true, m:lo, aviso:"mínimo" };
+  for(let i=0;i<120;i++){ const mid=(lo+hiB)/2; if(valorProjetoComMargem(project,mid,usarIPI)<alvo) lo=mid; else hiB=mid; }
+  return { ok:true, m:(lo+hiB)/2 };
+}
+function ipiDoTipo(tipo, prem){ return num(grupoPorNome(tipo,prem).ipi); }
+
+// =====================================================================
+//  ESPELHO DA OC — identidade dos itens + impostos por linha de venda.
+//  A alíquota da LINHA (NCM) governa o preço de cada item alocado nela.
+// =====================================================================
+function novoUid(){ return "u"+Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3); }
+function ensureUids(project){
+  const vi=new Set(), vg=new Set();
+  for(const nome of ORDEM) for(const g of ((project.familias[nome]||{}).grupos||[])){
+    if(!g.uid || vg.has(g.uid)) g.uid=novoUid(); vg.add(g.uid);
+    for(const it of (g.itens||[])){ if(!it.uid || vi.has(it.uid)) it.uid=novoUid(); vi.add(it.uid); }
+  }
+}
+let OC_INDEX=null; // uid do item -> alíquotas da linha da OC onde está
+function ncmTax(o){ return num(o.icms)*(1+num(o.ipi)) + num(o.pisCofins) + num(o.iss); }
+function rebuildOcIndex(project){
+  OC_INDEX=new Map(); const oc=project&&project.oc; if(!oc||!Array.isArray(oc.linhas)) return;
+  for(const L of oc.linhas){ const tax={icms:num(L.icms), pisCofins:num(L.pisCofins), iss:num(L.iss), ipi:num(L.ipi)};
+    for(const uid of (L.itens||[])) OC_INDEX.set(uid, tax); }
+}
+function taxLinhaItem(it){ return (OC_INDEX && it && it.uid) ? OC_INDEX.get(it.uid) : null; }
+function tributoVendaEfetivo(it, prem){ const o=taxLinhaItem(it); return o? ncmTax(o) : tributoVenda(it.tipoMaterial, prem); }
+function ipiEfetivo(it, prem){ const o=taxLinhaItem(it); return o? num(o.ipi) : ipiDoTipo(it.tipoMaterial, prem); }
+function sanitizeOc(project){
+  if(!project||!project.oc) return; const vi=new Set(), vg=new Set();
+  for(const nome of ORDEM) for(const g of ((project.familias[nome]||{}).grupos||[])){ vg.add(g.uid); for(const it of (g.itens||[])) vi.add(it.uid); }
+  for(const L of project.oc.linhas){ L.itens=(L.itens||[]).filter(u=>vi.has(u)); L.dynGrupos=(L.dynGrupos||[]).filter(u=>vg.has(u)); }
+}
+function autoAlocarOc(project, uid, familiaNome, grupoUid){
+  if(!project.oc) return false;
+  for(const L of project.oc.linhas){ if((L.dynFamilias||[]).includes(familiaNome)){ if(!L.itens.includes(uid)) L.itens.push(uid); return true; } }
+  for(const L of project.oc.linhas){ if((L.dynGrupos||[]).includes(grupoUid)){ if(!L.itens.includes(uid)) L.itens.push(uid); return true; } }
+  return false;
+}
+function todosUids(project){ const s=[]; for(const nome of ORDEM) for(const it of itensDe(project.familias[nome]||{})) s.push(it.uid); return s; }
+function itemPorUid(project){ const m=new Map(); for(const nome of ORDEM) for(const g of ((project.familias[nome]||{}).grupos||[])){ const gq=grupoQtd(g); for(const it of (g.itens||[])) m.set(it.uid, {it, familia:nome, grupoUid:g.uid, grupoTitulo:g.titulo||"", grupoQtd:gq}); } return m; }
+function linhaDeUid(project){ const m=new Map(); ((project.oc&&project.oc.linhas)||[]).forEach((L,i)=>{ for(const u of (L.itens||[])) m.set(u, i); }); return m; }
+function itensNaoAlocados(project){ const dl=linhaDeUid(project); return todosUids(project).filter(u=>!dl.has(u)); }
+// Preço de uma linha: soma os itens re-precificados pela alíquota da linha.
+function calcLinhaOc(L, project){
+  const prem=project.premissas, mp=itemPorUid(project); const trib=ncmTax(L), ipi=num(L.ipi);
+  let base=0, custo=0;
+  for(const uid of (L.itens||[])){ const rec=mp.get(uid); if(!rec) continue; const it=rec.it;
+    const ehRep=rec.familia===FAMILIA_REPASSE;
+    const margem = ehRep? num(prem.comerciais.margemRepasse) : margemNegocioItem(it, prem);
+    const div = 1 - (trib + margem + margemAdmPct(prem.comerciais));
+    const clu=custoLiqUnit(it), q=num(it.qtd)*(rec.grupoQtd||1);
+    base += (div>0&&clu)? clu/div*q : 0; custo += clu*q;
+  }
+  const nItens=(L.itens||[]).length, ehBundle = nItens!==1 || (L.dynFamilias||[]).length || (L.dynGrupos||[]).length;
+  const primeiro = nItens? mp.get(L.itens[0]) : null;
+  const qtdAuto = (!ehBundle && primeiro) ? num(primeiro.it.qtd)*(primeiro.grupoQtd||1) : 1;
+  const qtd = (L.qtdOverride!=null && L.qtdOverride!=="") ? num(L.qtdOverride) : qtdAuto;
+  const valorUnit = qtdAuto>0 ? base/qtdAuto : base;
+  const valorTotal = valorUnit*qtd*(1+ipi);
+  const semImpostos = valorUnit*qtd*(1-trib);
+  return { base, custo, qtd, qtdAuto, qtdAlterada:(qtd!==qtdAuto), valorUnit, valorTotal, semImpostos, ipiPct:ipi, tribPct:trib, nItens };
+}
+function calcNaoAlocado(project){
+  const prem=project.premissas, mp=itemPorUid(project); let base=0, comIPI=0, semImp=0; const nao=itensNaoAlocados(project);
+  for(const uid of nao){ const rec=mp.get(uid); if(!rec) continue; const it=rec.it; const ehRep=rec.familia===FAMILIA_REPASSE;
+    const r=calcItem(it, prem, ehRep, rec.grupoQtd); base+=r.precoTotal; comIPI+=r.precoTotal*(1+ipiEfetivo(it,prem)); semImp+=r.precoTotal*(1-tributoVendaEfetivo(it,prem)); }
+  return { n:nao.length, base, comIPI, semImp };
+}
+function ocDivergencias(project){ const nao=itensNaoAlocados(project).length;
+  let qtdAlt=0; for(const L of ((project.oc&&project.oc.linhas)||[])){ const c=calcLinhaOc(L, project); if(c.qtdAlterada) qtdAlt++; }
+  return { naoAlocados:nao, qtdAlteradas:qtdAlt, total:nao+qtdAlt }; }
+function emptyLinhaOc(){ return { id:novoUid(), descricao:"", ncm:"", un:"Cj", icms:0, pisCofins:0, iss:0, ipi:0, mesFaturamento:"", qtdOverride:null, itens:[], dynFamilias:[], dynGrupos:[] }; }
+// Três visões do valor de venda por tratamento tributário:
+//  total       = preço de venda (ICMS/PIS já embutidos no markup)
+//  comIPI      = total + IPI por fora (só mercadoria)
+//  semImpostos = total − tributos de venda embutidos (ICMS/PIS/ISS)
+function calcValoresImposto(project){
+  rebuildOcIndex(project);
+  const { premissas, familias } = project; let total=0, comIPI=0, semImpostos=0;
+  for(const nome of ORDEM){ const fam=familias[nome]||{}; const ehRep=nome===FAMILIA_REPASSE;
+    for(const g of (fam.grupos||[])){ const gq=grupoQtd(g); for(const it of (g.itens||[])){ const r=calcItem(it,premissas,ehRep,gq); const P=r.precoTotal;
+      const tv=tributoVendaEfetivo(it, premissas), ipi=ipiEfetivo(it, premissas);
+      total+=P; comIPI+=P*(1+ipi); semImpostos+=P*(1-tv);
+    } } }
+  return { total, comIPI, semImpostos };
+}
+function mesEntrega(project){ return Math.ceil(num(project.meta.prazoEntregaDias)/30) || 0; }
+function calcFluxo(project, opts){
+  rebuildOcIndex(project);
+  const { premissas, familias } = project;
+  const receitaPorMes={}, custoPorMes={}, custoTipoPorMes={};
+  for(const nome of ORDEM){
+    const fam=familias[nome]||{}; const ehRepasse=nome===FAMILIA_REPASSE;
+    const calc=calcFamilia(nome, fam, premissas);
+    for(const p of (premissas.parcelas||[])){ const mes=Math.max(1, Math.round(num(p.mes))||1); receitaPorMes[mes]=(receitaPorMes[mes]||0)+calc.preco*num(p.pct); }
+    for(const g of (fam.grupos||[])){ const gq=grupoQtd(g); for(const it of (g.itens||[])){ const r=calcItem(it,premissas,ehRepasse,gq); const tipo=it.tipoMaterial;
+      let mes=Math.max(1, Math.round(num(grupoPorNome(tipo,premissas).mesPagamento))||1);
+      custoPorMes[mes]=(custoPorMes[mes]||0)+r.custoTotal; (custoTipoPorMes[mes]=custoTipoPorMes[mes]||{})[tipo]=(custoTipoPorMes[mes][tipo]||0)+r.custoTotal; } }
+  }
+  // Horizonte enxuto: 1 mês após o último com movimento (entrada ou saída);
+  // ainda inclui o mês previsto de entrega para manter a faixa visível.
+  let lastData=0;
+  for(const m in receitaPorMes){ if(receitaPorMes[m]>0 && +m>lastData) lastData=+m; }
+  for(const m in custoPorMes){ if(custoPorMes[m]>0 && +m>lastData) lastData=+m; }
+  const maxMes=Math.max(1, lastData+1, mesEntrega(project));
+  const linhas=[]; let acc=0;
+  for(let m=1;m<=maxMes;m++){ const e=receitaPorMes[m]||0, s=custoPorMes[m]||0, sm=e-s; acc+=sm; linhas.push({mes:m,entradas:e,saidas:s,saldoMensal:sm,saldoAcumulado:acc, saidasPorTipo:custoTipoPorMes[m]||{}}); }
+  const totalReceita=linhas.reduce((a,l)=>a+l.entradas,0), totalCusto=linhas.reduce((a,l)=>a+l.saidas,0);
+  return { linhas, totalReceita, totalCusto, resultado:totalReceita-totalCusto };
+}
+function validarProjeto(project){
+  const erros=[]; const soma=(project.premissas.parcelas||[]).reduce((a,p)=>a+num(p.pct),0);
+  if(Math.abs(soma-1)>1e-6) erros.push({campo:"parcelas", msg:`A soma das parcelas deve fechar 100% (está em ${(soma*100).toFixed(2)}%).`});
+  for(const t of gruposNomes(project.premissas)){ if(divisor(t,project.premissas,false)<=0) erros.push({campo:"divisor:"+t, msg:`Divisor inválido para "${t}".`}); }
+  return { ok:erros.length===0, erros, somaParcelas:soma };
+}
+
+// =====================================================================
+//  MODELO / FÁBRICAS / IMPORT-EXPORT
+// =====================================================================
+const SCHEMA_VERSION=1;
+function defaultGrupos(){ return [
+  {nome:TIPO.GRACO,       icms:0.088, pisCofins:0.0925, ipi:0.0325, iss:0,    mesCompra:2, mesPagamento:5},
+  {nome:TIPO.MATERIAL,    icms:0.088, pisCofins:0.0925, ipi:0.0325, iss:0,    mesCompra:1, mesPagamento:3},
+  {nome:TIPO.SERVICO_ENG, icms:0,     pisCofins:0.0925, ipi:0,      iss:0.04, mesCompra:1, mesPagamento:3},
+  {nome:TIPO.SERVICO_TEC, icms:0,     pisCofins:0.0925, ipi:0,      iss:0.04, mesCompra:1, mesPagamento:5},
+  {nome:TIPO.DESPESA,     icms:0,     pisCofins:0.0925, ipi:0,      iss:0.04, mesCompra:1, mesPagamento:1},
+]; }
+function defaultPremissas(){ return {
+  grupos:defaultGrupos(),
+  comerciais:{ margemNegocio:0.3, reservaAdministrativa:0.12, margemRepasse:0.1 },
+  tipoPagamento:"Personalizado", parcelas:[{pct:1,mes:1,descricao:""}],
+}; }
+function emptyGrupo(){ return { nome:"", icms:0, pisCofins:0, ipi:0, iss:0, mesCompra:1, mesPagamento:1 }; }
+function emptyItem(t){ return {uid:novoUid(), codigo:"", descricao:"", tipoMaterial:t||TIPO.GRACO, qtd:1, unidade:"Un", custoUnit:0, icms:"", pisCofins:"", observacoes:""}; }
+function emptyGrupoFamilia(){ return { uid:novoUid(), titulo:"", qtd:1, itens:[] }; }
+function emptyFamilias(){ const f={}; for(const n of ORDEM) f[n]={grupos:[]}; return f; }
+// Migra famílias do modelo antigo (itens planos) → grupos de equipamentos.
+function migraFamilias(rawFam, base){
+  const out={}; rawFam=rawFam||{};
+  for(const nome of ORDEM){
+    const rf=rawFam[nome];
+    if(rf && Array.isArray(rf.grupos)) out[nome]={grupos:rf.grupos};
+    else if(rf && Array.isArray(rf.itens)) out[nome]={grupos: rf.itens.length?[{titulo:"", itens:rf.itens}]:[]};
+    else out[nome]={grupos:[]};
+  }
+  return out;
+}
+function emptyProject(){ return {
+  schemaVersion:SCHEMA_VERSION,
+  meta:{cliente:"", crm:"", projeto:"", revisao:"0", responsavel:"", prazoEntregaDias:120, validadeDias:30, data:new Date().toISOString().slice(0,10)},
+  premissas:defaultPremissas(), familias:emptyFamilias(), oc:{linhas:[]},
+}; }
+function exportJSON(p){ return JSON.stringify(p, null, 2); }
+// Migra JSON do modelo antigo (tributos + defasagem) para grupos.
+function migraGrupos(rawPrem, base){
+  if(rawPrem && Array.isArray(rawPrem.grupos)) return rawPrem.grupos;
+  if(rawPrem && rawPrem.tributos){
+    const tb=rawPrem.tributos;
+    const mk=(nome,key,mesPag)=>{ const t=tb[key]||{}; return {nome, icms:num(t.icms), pisCofins:num(t.pisCofins), ipi:num(t.ipi), iss:num(t.iss), mesCompra:1, mesPagamento:mesPag}; };
+    const grupos=[ mk(TIPO.GRACO,"Equipamento Importado (Graco)",5), mk(TIPO.MATERIAL,"Material Nacional",3),
+      mk(TIPO.SERVICO_ENG,"Serviço",3), mk(TIPO.SERVICO_TEC,"Serviço",5), mk(TIPO.DESPESA,"Despesa",1) ];
+    (rawPrem.gruposExtra||[]).forEach(ex=>grupos.push({nome:ex.nome, icms:num(ex.icms), pisCofins:num(ex.pisCofins), ipi:num(ex.ipi), iss:num(ex.iss), mesCompra:1, mesPagamento:1}));
+    return grupos;
+  }
+  return base.premissas.grupos;
+}
+// Migra comerciais do modelo antigo (frete/encargos/adm/comissões) → 3 margens.
+function migraComerciais(rp, base){
+  const c=rp.comerciais||{}; const b=base.premissas.comerciais;
+  const ehAntigo = ("frete" in c)||("comissaoCLT" in c)||("comissaoPJ" in c)||("margemBrutaGlobal" in c);
+  if(!ehAntigo) return {...b, ...c};
+  const reserva = num(c.frete)+num(c.encargosFinanceiros)+num(c.despesasAdmin)+num(c.comissaoPJ)+num(c.comissaoCLT)*1.75;
+  return {
+    margemNegocio: ("margemBrutaGlobal" in c)?num(c.margemBrutaGlobal):b.margemNegocio,
+    reservaAdministrativa: reserva,
+    margemRepasse: ("margemRepasse" in c)?num(c.margemRepasse):b.margemRepasse,
+  };
+}
+function importJSON(text){
+  const raw = typeof text==="string"?JSON.parse(text):text; const base=emptyProject(); const rp=raw.premissas||{};
+  const proj={
+    schemaVersion: raw.schemaVersion||SCHEMA_VERSION,
+    meta:{...base.meta, ...(raw.meta||{})},
+    premissas:{
+      grupos:migraGrupos(rp, base),
+      comerciais:migraComerciais(rp, base),
+      tipoPagamento:rp.tipoPagamento||base.premissas.tipoPagamento,
+      parcelas:rp.parcelas||base.premissas.parcelas },
+    familias:migraFamilias(raw.familias, base),
+    oc: (raw.oc && Array.isArray(raw.oc.linhas)) ? {linhas: raw.oc.linhas.map(L=>({...emptyLinhaOc(), ...L, itens:(L.itens||[]).slice(), dynFamilias:(L.dynFamilias||[]).slice(), dynGrupos:(L.dynGrupos||[]).slice()}))} : {linhas:[]},
+  };
+  if(raw.modo==="tecnico") proj.modo="tecnico";
+  ensureUids(proj); sanitizeOc(proj);
+  return proj;
+}
+// Projeto "técnico": só dados do cliente + itens + custos. Sem nada comercial.
+function projetoTecnico(p){
+  const strip=it=>({codigo:it.codigo||"", descricao:it.descricao||"", tipoMaterial:it.tipoMaterial, qtd:it.qtd, unidade:it.unidade||"Un", custoUnit:it.custoUnit, observacoes:it.observacoes||""});
+  const familias={};
+  for(const nome of ORDEM){ const fam=p.familias[nome]||{grupos:[]}; familias[nome]={grupos:(fam.grupos||[]).map(g=>({titulo:g.titulo||"", qtd:(g.qtd==null?1:g.qtd), itens:(g.itens||[]).map(strip)}))}; }
+  return { schemaVersion:SCHEMA_VERSION, modo:"tecnico", meta:{...p.meta}, premissas:{ grupos:gruposNomes(p.premissas).map(n=>({nome:n})) }, familias };
+}
+function novaRevisao(p){ const c=importJSON(exportJSON(p)); const r=parseInt(c.meta.revisao,10); c.meta.revisao=String(Number.isFinite(r)?r+1:0); c.meta.data=new Date().toISOString().slice(0,10); return c; }
+
+// Exemplo Hitachi (seed inicial)
+function hitachiSeed(){
+  const it=(d,t,q,c)=>({descricao:d,tipoMaterial:t,qtd:q,unidade:"Un",custoUnit:c,icms:"",pisCofins:""});
+  const p=emptyProject();
+  p.meta={cliente:"Hitachi", crm:"4702", projeto:"Sistema de aplicação airless assistido", revisao:"0", responsavel:"Vladimir", prazoEntregaDias:150, validadeDias:30, data:"2026-04-06"};
+  p.premissas.parcelas=[1,2,3,4,5].map(m=>({pct:0.2,mes:m,descricao:""}));
+  p.familias["Sala de Tintas"]={grupos:[
+    {titulo:"Módulos de bombeamento", itens:[
+      it("Módulo de bombeamento 5 Triton alum. c/ agit.",TIPO.GRACO,1,67091.66),
+      it("Módulo de bombeamento 2 Triton alum. e inox c/ tanques 40L",TIPO.GRACO,1,32609.22),
+      it("Conjunto de conexões interligação bombas/proporcionador",TIPO.GRACO,1,500),
+    ]},
+  ]};
+  p.familias["Cabine de Aplicação"]={grupos:[
+    {titulo:"Proporcionamento", itens:[
+      it("Proporcionador eletrônico 3 cores",TIPO.GRACO,1,127222),
+      it("Regulador de fluido manual de baixa",TIPO.GRACO,4,3809.06),
+    ]},
+    {titulo:"Aplicação e acessórios", itens:[
+      it("Painel de controle 4 aplic. c/ air flow switch c/ fluido",TIPO.MATERIAL,1,28694.12),
+      it("Conjunto de conexões e acessórios",TIPO.MATERIAL,1,1000),
+      it("Mangueiras montadas 10m",TIPO.MATERIAL,4,1020.62),
+      it("Pistola de aplicação 1,4mm",TIPO.GRACO,4,3757.95),
+    ]},
+  ]};
+  return p;
+}
+
+// =====================================================================
+//  FORMATAÇÃO + HYPERSCRIPT
+// =====================================================================
+const brl = n => (Number.isFinite(n)?n:0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const pct = (n,d=1) => (Number.isFinite(n)?n*100:0).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})+"%";
+const round4 = x => Math.round(x*1e4)/1e4;
+function h(tag, attrs, ...kids){
+  const e=document.createElement(tag); attrs=attrs||{};
+  const isField = tag==="input"||tag==="select"||tag==="textarea";
+  for(const k in attrs){
+    const v=attrs[k]; if(v==null) continue;
+    if(k==="class") e.className=v;
+    else if(k==="style") e.setAttribute("style",v);
+    else if(k==="html") e.innerHTML=v;
+    else if(k==="value" && isField) e.value=v;
+    else if(k.slice(0,2)==="on") e.addEventListener(k.slice(2).toLowerCase(), v);
+    else e.setAttribute(k, v);
+  }
+  for(let kid of kids.flat()){ if(kid==null||kid===false) continue; e.appendChild(typeof kid==="object"?kid:document.createTextNode(String(kid))); }
+  return e;
+}
+function moneyCell(v){ const td=h("td",{class:"num"}, brl(v)); if(v<0) td.classList.add("neg"); return td; }
+
+// =====================================================================
+//  ESTADO + APP
+// =====================================================================
+const LS_KEY="flow_preco_rascunho_v2";
+let state = { project:null, aba:"CAPA", tecnico:false };
+let currentSync = null;
+const $sub=document.getElementById("fs-sub"), $total=document.getElementById("fs-total");
+const $tabs=document.getElementById("fs-tabs"), $content=document.getElementById("fs-content"), $status=document.getElementById("fs-status");
+
+function computed(){ ensureUids(state.project); sanitizeOc(state.project); return calcTotais(state.project); }
+function autosave(){ try{ localStorage.setItem(LS_KEY, exportJSON(state.project)); }catch(e){} }
+function updateHeader(t){
+  const m=state.project.meta;
+  $sub.textContent = `${m.cliente||"(sem cliente)"} · CRM ${m.crm||"—"} · Rev ${m.revisao}`;
+  $total.textContent = brl(t.precoTotal);
+}
+function refresh(){ const t=computed(); updateHeader(t); if(currentSync) currentSync(t); autosave(); }
+
+function toast(msg){ const el=document.getElementById("fs-toast"); el.textContent=msg; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),2400); }
+// Modal próprio (o sandbox do Artifact bloqueia alert/confirm nativos)
+function modal(title, bodyNode, actions){
+  const ov=h("div",{class:"fs-modal-ov", onClick:e=>{ if(e.target===ov) close(); }});
+  const box=h("div",{class:"fs-modal"});
+  box.appendChild(h("div",{class:"fs-modal-h"}, title));
+  const body=h("div",{class:"fs-modal-b"}); body.appendChild(bodyNode); box.appendChild(body);
+  const foot=h("div",{class:"fs-modal-f"});
+  (actions||[]).forEach(a=> foot.appendChild(h("button",{class:"fs-btn"+(a.primary?" primary":""), onClick:()=>{ const keep=a.onClick&&a.onClick(); if(!keep) close(); }}, a.label)));
+  box.appendChild(foot); ov.appendChild(box); document.body.appendChild(ov);
+  function close(){ ov.remove(); }
+  return { close };
+}
+function askConfirm(title, msg, onYes){
+  modal(title, h("div",{}, msg), [
+    { label:"Cancelar" },
+    { label:"Confirmar", primary:true, onClick:()=>{ onYes(); } },
+  ]);
+}
+
+// ---------- Tab bar ----------
+function renderTabs(){
+  $tabs.replaceChildren();
+  const tabs = state.tecnico
+    ? [{id:"DADOS",label:"Dados do projeto"}, ...ORDEM.map(n=>({id:n,label:n}))]
+    : [{id:"CAPA",label:"Capa"},{id:"PREMISSAS",label:"Premissas"}, ...ORDEM.map(n=>({id:n,label:n})), {id:"FLUXO",label:"Fluxo financeiro"}, {id:"OC",label:"Espelho da OC"}];
+  const div = state.tecnico ? {total:0} : ocDivergencias(state.project);
+  // Famílias com itens ficam em negrito — mostra de relance onde há escopo.
+  const comItens=new Set(ORDEM.filter(n=>itensDe(state.project.familias[n]||{}).length));
+  for(const t of tabs){
+    const on=state.aba===t.id;
+    const btn=h("button",{class:"fs-tab"+(on?" on":""), onClick:()=>openTab(t.id)}, t.label);
+    if(comItens.has(t.id)){ btn.style.fontWeight="800"; btn.style.color="var(--azul-escuro)"; }
+    if(t.id==="OC" && div.total){ btn.style.color="var(--vermelho)"; btn.title=div.total+" pendência(s) no espelho da OC"; btn.appendChild(h("span",{style:"margin-left:5px"},"●")); }
+    $tabs.appendChild(btn);
+  }
+}
+
+function openTab(aba){
+  if(state.tecnico && (aba==="CAPA"||aba==="PREMISSAS"||aba==="FLUXO")) aba="DADOS";
+  state.aba=aba; currentSync=null; renderTabs();
+  let built;
+  if(aba==="DADOS") built={node:renderDados()};
+  else if(aba==="CAPA") built={node:renderCapa(computed())};
+  else if(aba==="PREMISSAS") built=renderPremissas();
+  else if(aba==="FLUXO") built={node:renderFluxo(calcFluxo(state.project))};
+  else if(aba==="OC") built={node:renderEspelho()};
+  else built=renderFamilia(aba);
+  $content.replaceChildren(built.node);
+  currentSync=built.sync||null;
+  const t=computed(); updateHeader(t); if(currentSync) currentSync(t);
+}
+function renderDados(){
+  const meta=state.project.meta, wrap=h("div");
+  // Cabeçalho do projeto — somente leitura
+  const card=h("div",{class:"card", style:"padding:0; max-width:640px; overflow:hidden; margin-bottom:16px"});
+  card.appendChild(h("div",{class:"card-head"},"Dados do projeto"));
+  const body=h("div",{style:"padding:6px 16px 12px"});
+  const roRow=(lbl,v,last)=>h("div",{class:"row-line", style:last?"border-bottom:none":null},
+    h("span",{class:"k"},lbl), h("span",{style:"font-weight:600; color:var(--azul-escuro); text-align:right"}, v));
+  body.appendChild(roRow("Cliente", meta.cliente||"—"));
+  body.appendChild(roRow("CRM Nº", meta.crm||"—"));
+  body.appendChild(roRow("Projeto", meta.projeto||"—"));
+  body.appendChild(roRow("Responsável", meta.responsavel||"—"));
+  body.appendChild(roRow("Prazo de entrega", num(meta.prazoEntregaDias)+" dias"));
+  body.appendChild(roRow("Validade da proposta", num(meta.validadeDias)+" dias", true));
+  card.appendChild(body); wrap.appendChild(card);
+  // Resumo geral por tipo de grupo de item
+  wrap.appendChild(renderResumoTecnico());
+  wrap.appendChild(h("div",{class:"fs-hint", style:"margin-top:12px"},
+    "Arquivo técnico — somente leitura. Use as abas das famílias para consultar os materiais que compõem cada família."));
+  return wrap;
+}
+// Resumo de todos os itens agrupados pelo Tipo de grupo de item (para a área técnica).
+function renderResumoTecnico(){
+  const p=state.project, porTipo=new Map();
+  for(const nome of ORDEM){ const fam=p.familias[nome]||{grupos:[]};
+    for(const g of (fam.grupos||[])) for(const it of (g.itens||[])){
+      const t=it.tipoMaterial||"(sem tipo)"; if(!porTipo.has(t)) porTipo.set(t,[]);
+      porTipo.get(t).push({it, familia:nome, grupo:g.titulo||""});
+    } }
+  const card=h("div",{class:"card", style:"padding:0; overflow:hidden"});
+  card.appendChild(h("div",{class:"card-head"},"Resumo geral por tipo de grupo de item"));
+  if(porTipo.size===0){ card.appendChild(h("div",{class:"muted", style:"padding:18px"},"Sem itens cadastrados.")); return card; }
+  const tbody=h("tbody"); let grandQtd=0, grandTotal=0, grandItens=0;
+  const ordemTipos=gruposNomes(p.premissas);
+  const tipos=[...porTipo.keys()].sort((a,b)=>{ const ia=ordemTipos.indexOf(a), ib=ordemTipos.indexOf(b); return (ia<0?1e9:ia)-(ib<0?1e9:ib) || a.localeCompare(b); });
+  for(const t of tipos){
+    const linhas=porTipo.get(t); let subT=0, subQ=0;
+    const rows=linhas.map(({it,familia,grupo})=>{
+      const q=num(it.qtd), cu=num(it.custoUnit), ct=q*cu; subT+=ct; subQ+=q;
+      return h("tr",{},
+        h("td",{class:"l"}, h("div",{style:"font-weight:600"}, it.descricao||"—"),
+          h("div",{class:"muted", style:"font-size:11px"}, familia+(grupo?(" · "+grupo):""))),
+        h("td",{class:"l muted", style:"font-size:12px; max-width:260px; white-space:normal"}, (it.observacoes&&String(it.observacoes).trim())?it.observacoes:"—"),
+        h("td",{class:"num"}, q),
+        h("td",{class:"num"}, brl(cu)),
+        h("td",{class:"num", style:"font-weight:600"}, brl(ct)));
+    });
+    grandTotal+=subT; grandQtd+=subQ; grandItens+=linhas.length;
+    tbody.appendChild(h("tr",{class:"grp"},
+      h("td",{class:"l", colspan:"4", style:"font-weight:800; text-transform:uppercase; letter-spacing:.2px"}, t+"  ("+linhas.length+(linhas.length===1?" item":" itens")+")"),
+      h("td",{class:"num", style:"font-weight:800"}, brl(subT))));
+    rows.forEach(r=>tbody.appendChild(r));
+  }
+  const foot=h("tfoot",{}, h("tr",{class:"total"},
+    h("td",{class:"l", colspan:"2"},"Total geral — "+grandItens+" itens"),
+    h("td",{class:"num"}, grandQtd), h("td",{}), h("td",{class:"num"}, brl(grandTotal))));
+  card.appendChild(h("div",{class:"scroll"}, h("table",{class:"tbl"},
+    h("thead",{}, h("tr",{}, h("th",{class:"l"},"Descrição"), h("th",{class:"l"},"Observações"), h("th",{},"Qtd"), h("th",{},"Custo unit."), h("th",{},"Custo total"))),
+    tbody, foot)));
+  return card;
+}
+
+// ---------- CAPA ----------
+function renderCapa(t){
+  const m=t.margens, wrap=h("div");
+  const meta=state.project.meta, prem=state.project.premissas;
+  const info=(k,v)=>h("div",{class:"i"}, h("span",{class:"k"},k), h("span",{class:"v"},v));
+  const nParc=(prem.parcelas||[]).length;
+  wrap.appendChild(h("div",{class:"infobar"},
+    info("Cliente", meta.cliente||"—"),
+    info("Projeto", meta.projeto||"—"),
+    info("Prazo de entrega", num(meta.prazoEntregaDias)+" dias"),
+    info("Parcelas", nParc+(nParc===1?" parcela":" parcelas")),
+  ));
+  // 4 margens: Negócio · Administrativa · Bruta · Contribuição
+  wrap.appendChild(h("div",{class:"capa-row4"},
+    statCard("Margem de Negócio", pct(m.projetoPct), brl(m.projetoRs), "var(--verde)", "só margem de negócio · sem itens de repasse"),
+    statCard("Margem Administrativa", pct(m.admPct), brl(m.admRs), "var(--azul-medio)", "frete, encargos, adm e comissões · sem repasse"),
+    statCard("Margem Bruta", pct(m.brutaPct), brl(m.brutaRs), "var(--azul-medio)", "preço − custo líquido, sobre o preço · todo o projeto"),
+    statCard("Margem de Contribuição", pct(m.mcPct), brl(m.mcRs), "var(--azul-escuro)", "margem bruta − impostos − reserva administrativa"),
+  ));
+  // valores do projeto por tratamento tributário
+  const vi=calcValoresImposto(state.project);
+  wrap.appendChild(h("div",{class:"capa-row3"},
+    valueCard("Valor total (ICMS + PIS/COFINS)", vi.total, "var(--azul-escuro)"),
+    valueCard("Valor total com IPI", vi.comIPI, "var(--azul-medio)"),
+    valueCard("Valor sem impostos", vi.semImpostos, "var(--verde)"),
+  ));
+  wrap.appendChild(h("div",{class:"fs-hint", style:"margin:-4px 0 14px"},
+    "Venda sem repasse: ", b(brl(t.proj.preco)), " · Itens de repasse: ", b(brl(t.repasse.preco)),
+    ". “Valor total” já embute ICMS e PIS/COFINS; “com IPI” soma o IPI por fora (só mercadoria); “sem impostos” retira os tributos de venda (ICMS/PIS/ISS)."));
+  // resumo (maior) + composição por família + composição por grupo de item — na mesma linha
+  const linha=h("div",{class:"capa-row-resumo"});
+  // tabela
+  const tblCard=h("div",{class:"card", style:"overflow:hidden;"});
+  tblCard.appendChild(h("div",{class:"card-head"},"Resumo geral da venda"));
+  const rows=ORDEM.map(nome=>{
+    const r=t.resumo[nome], isRep=nome===FAMILIA_REPASSE;
+    const tr=h("tr",{style:isRep?"background:color-mix(in srgb, var(--azul-claro) 40%, #fff);":""},
+      h("td",{class:"l", style:"font-weight:"+(isRep?700:500)}, nome, isRep?h("span",{style:"margin-left:8px"}, h("span",{class:"pill"},"fora da margem")):null),
+      moneyCell(r.custo), moneyCell(r.preco), moneyCell(r.margem), h("td",{class:"num"}, pct(r.mc)));
+    return tr;
+  });
+  const foot=h("tr",{class:"total"},
+    h("td",{class:"l"},"Total do projeto"), moneyCell(t.custoTotal), moneyCell(t.precoTotal), moneyCell(m.globalRs), h("td",{class:"num"}, pct(m.globalPct)));
+  tblCard.appendChild(h("div",{class:"scroll"}, h("table",{class:"tbl"},
+    h("thead",{}, h("tr",{}, h("th",{class:"l"},"Família"), h("th",{},"Custo"), h("th",{},"Preço venda"), h("th",{},"Margem R$"), h("th",{},"Margem %"))),
+    h("tbody",{}, ...rows, foot))));
+  linha.appendChild(tblCard);
+  // composição por família
+  const pieFam=h("div",{class:"card", style:"padding:16px;"});
+  pieFam.appendChild(h("div",{class:"sec-title"},"Composição do preço por família"));
+  const slicesFam=ORDEM.map((n,i)=>({nome:n, valor:t.resumo[n].preco, cor: n===FAMILIA_REPASSE?"var(--vermelho)":PIE[i%PIE.length]})).filter(s=>s.valor>0);
+  pieFam.appendChild(donutChart(slicesFam));
+  linha.appendChild(pieFam);
+  // composição por grupo de item (tipo de material)
+  const pieGru=h("div",{class:"card", style:"padding:16px;"});
+  pieGru.appendChild(h("div",{class:"sec-title"},"Composição do preço por grupo de item"));
+  const porTipo={};
+  for(const nome of ORDEM){ const fam=state.project.familias[nome]||{}; const ehRep=nome===FAMILIA_REPASSE;
+    for(const g of (fam.grupos||[])){ const gq=grupoQtd(g); for(const it of (g.itens||[])){ const r=calcItem(it,prem,ehRep,gq); const tp=it.tipoMaterial||"—"; porTipo[tp]=(porTipo[tp]||0)+r.precoTotal; } } }
+  const slicesGru=Object.keys(porTipo).map((tp,i)=>({nome:(TIPO_LABEL[tp]||tp), valor:porTipo[tp], cor:PIE[i%PIE.length]})).filter(s=>s.valor>0);
+  pieGru.appendChild(donutChart(slicesGru));
+  linha.appendChild(pieGru);
+  wrap.appendChild(linha);
+  wrap.appendChild(h("div",{class:"fs-hint", style:"margin-top:12px"},
+    "Margem de Negócio e Administrativa consideram apenas as famílias do projeto (excluem os Itens de Repasse). A Margem Bruta (preço − custo líquido) cobre todo o projeto; a Margem de Contribuição é a Margem Bruta menos os impostos de venda e a reserva administrativa."));
+  wrap.appendChild(espelhoCapa());
+  return wrap;
+}
+// Espelho da OC — versão somente leitura para a Capa.
+function espelhoCapa(){
+  const p=state.project; computed();
+  const wrap=h("div",{style:"margin-top:14px"});
+  const card=h("div",{class:"card", style:"overflow:hidden; padding:0"});
+  card.appendChild(h("div",{class:"card-head"},"Espelho da OC"));
+  if(!p.oc || !p.oc.linhas.length){ card.appendChild(h("div",{class:"muted", style:"padding:16px; font-size:13px"},"Nenhuma linha montada. Monte o espelho na aba “Espelho da OC”.")); wrap.appendChild(card); return wrap; }
+  const body=h("tbody"); let comImp=0, semImp=0;
+  p.oc.linhas.forEach((L,i)=>{ const c=calcLinhaOc(L,p); comImp+=c.valorTotal; semImp+=c.semImpostos;
+    body.appendChild(h("tr",{},
+      h("td",{class:"c num"},String(i+1)), h("td",{class:"l"}, L.descricao||"—"), h("td",{class:"c"}, L.ncm||"—"),
+      h("td",{class:"c num"+(c.qtdAlterada?" neg":"")}, c.qtd), h("td",{class:"c"}, L.un||"—"),
+      h("td",{class:"c num"}, pct(num(L.icms),2)), h("td",{class:"c num"}, pct(num(L.pisCofins),2)), h("td",{class:"c num"}, pct(num(L.iss),2)),
+      h("td",{class:"num"}, brl(c.valorUnit)), h("td",{class:"c num"}, pct(num(L.ipi),2)), h("td",{class:"num", style:"font-weight:700"}, brl(c.valorTotal)))); });
+  const na=calcNaoAlocado(p);
+  if(na.n>0){ comImp+=na.comIPI; semImp+=na.semImp; body.appendChild(h("tr",{style:"background:color-mix(in srgb, var(--vermelho) 7%, #fff)"},
+    h("td",{class:"c"},"—"), h("td",{class:"l", colspan:"7"}, h("b",{style:"color:var(--vermelho)"},"Não alocado — "+na.n+" item(ns)")), h("td",{class:"num"},"—"), h("td",{}), h("td",{class:"num", style:"font-weight:700"}, brl(na.comIPI)))); }
+  const foot=h("tfoot",{},
+    h("tr",{class:"total"}, h("td",{class:"l", colspan:"10"},"Total com impostos"), h("td",{class:"num"}, brl(comImp))),
+    h("tr",{class:"total"}, h("td",{class:"l", colspan:"10"},"Total sem impostos"), h("td",{class:"num pos"}, brl(semImp))));
+  card.appendChild(h("div",{class:"scroll"}, h("table",{class:"tbl compact", style:"width:100%"},
+    h("thead",{}, h("tr",{}, h("th",{class:"c"},"#"), h("th",{class:"l"},"Descrição"), h("th",{class:"c"},"NCM"), h("th",{class:"c"},"QTD"), h("th",{class:"c"},"UN"), h("th",{class:"c"},"ICMS"), h("th",{class:"c"},"PIS/COFINS"), h("th",{class:"c"},"ISS"), h("th",{},"Valor Unit."), h("th",{class:"c"},"IPI"), h("th",{},"Valor Total"))),
+    body, foot)));
+  wrap.appendChild(card); return wrap;
+}
+const PIE=["#1F3864","#2E75B6","#5B9BD5","#8FAADC","#B4C7E7","#7A9E7E"];
+function statCard(lbl,big,sub,cor,note){ return h("div",{class:"card stat"},
+  h("div",{class:"lbl"},lbl), h("div",{class:"big num", style:"color:"+cor}, big), h("div",{class:"sub num"}, sub), note?h("div",{class:"note"},note):null); }
+function valueCard(lbl,v,cor){ return h("div",{class:"card stat"},
+  h("div",{class:"lbl"},lbl), h("div",{class:"big num", style:"color:"+cor}, brl(v))); }
+
+function donutChart(slices){
+  const total=slices.reduce((a,s)=>a+s.valor,0)||1, cx=110, cy=110, rO=92, rI=52;
+  const wrap=h("div",{class:"chart-wrap"});
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 220 220"); svg.setAttribute("width","100%"); svg.setAttribute("height","210"); svg.setAttribute("role","img");
+  const tip=h("div",{class:"fs-tip"});
+  const showTip=(e,s)=>{ const pr=wrap.getBoundingClientRect(); tip.innerHTML="<b>"+s.nome+"</b><br>"+pct(s.valor/total)+" · "+brl(s.valor); tip.style.left=(e.clientX-pr.left)+"px"; tip.style.top=(e.clientY-pr.top)+"px"; tip.style.opacity="1"; };
+  const hideTip=()=>{ tip.style.opacity="0"; };
+  const bind=(el,s)=>{ el.style.cursor="pointer"; el.addEventListener("mousemove",e=>showTip(e,s)); el.addEventListener("mouseleave",hideTip); };
+  const mk=(d,fill,s)=>{ const p=document.createElementNS("http://www.w3.org/2000/svg","path"); p.setAttribute("d",d); p.setAttribute("fill",fill); svg.appendChild(p); bind(p,s); };
+  if(slices.length===1){
+    const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    c.setAttribute("cx",cx); c.setAttribute("cy",cy); c.setAttribute("r",(rO+rI)/2);
+    c.setAttribute("fill","none"); c.setAttribute("stroke",resolveColor(slices[0].cor)); c.setAttribute("stroke-width",rO-rI); svg.appendChild(c); bind(c,slices[0]);
+  } else {
+    let a0=-Math.PI/2;
+    for(const s of slices){ const a1=a0+ (s.valor/total)*2*Math.PI; mk(arcPath(cx,cy,rO,rI,a0,a1), resolveColor(s.cor), s); a0=a1; }
+  }
+  wrap.appendChild(svg); wrap.appendChild(tip);
+  const leg=h("div",{class:"legend"});
+  for(const s of slices) leg.appendChild(h("div",{class:"li"},
+    h("span",{class:"sw", style:"background:"+s.cor}), h("span",{style:"flex:1"}, s.nome),
+    h("b",{class:"num", style:"color:var(--azul-escuro)"}, pct(s.valor/total))));
+  wrap.appendChild(leg);
+  return wrap;
+}
+function arcPath(cx,cy,rO,rI,a0,a1){
+  const P=(r,a)=>[cx+r*Math.cos(a), cy+r*Math.sin(a)];
+  const [x0,y0]=P(rO,a0),[x1,y1]=P(rO,a1),[x2,y2]=P(rI,a1),[x3,y3]=P(rI,a0);
+  const large=(a1-a0)>Math.PI?1:0;
+  return `M${x0} ${y0} A${rO} ${rO} 0 ${large} 1 ${x1} ${y1} L${x2} ${y2} A${rI} ${rI} 0 ${large} 0 ${x3} ${y3} Z`;
+}
+function resolveColor(c){ if(c&&c.startsWith("var(")){ const name=c.slice(4,-1).trim(); return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||c; } return c; }
+
+// ---------- PREMISSAS ----------
+function renderPremissas(){
+  const p=state.project, prem=p.premissas, meta=p.meta, grid=h("div",{class:"grid2"});
+  const upMeta=(k,v)=>{ meta[k]=v; refresh(); };
+  const upCom=(k,v)=>{ prem.comerciais[k]= v===""?0:v; refresh(); };
+
+  // Dados do projeto
+  const c1=h("div",{class:"card", style:"padding:16px"}); c1.appendChild(h("div",{class:"sec-title"},"Dados do projeto"));
+  const textRow=(lbl,k)=> h("div",{class:"row-line"}, h("span",{class:"k"},lbl),
+    h("input",{class:"inp", style:"width:200px; text-align:right", value:meta[k]||"", oninput:e=>upMeta(k,e.target.value)}));
+  c1.appendChild(textRow("Cliente","cliente")); c1.appendChild(textRow("CRM Nº","crm"));
+  c1.appendChild(textRow("Projeto","projeto")); c1.appendChild(textRow("Responsável","responsavel"));
+  c1.appendChild(h("div",{class:"row-line"}, h("span",{class:"k"},"Prazo de entrega"),
+    h("span",{}, h("input",{class:"inp num small", type:"number", value:meta.prazoEntregaDias, oninput:e=>upMeta("prazoEntregaDias",Number(e.target.value)||0)}), h("span",{class:"muted", style:"margin-left:4px; font-size:13px"},"dias"))));
+  c1.appendChild(h("div",{class:"row-line", style:"border-bottom:none"}, h("span",{class:"k"},"Validade da proposta"),
+    h("span",{}, h("input",{class:"inp num small", type:"number", value:meta.validadeDias, oninput:e=>upMeta("validadeDias",Number(e.target.value)||0)}), h("span",{class:"muted", style:"margin-left:4px; font-size:13px"},"dias"))));
+
+  // Margens e despesas comerciais
+  const c2=h("div",{class:"card", style:"padding:16px"}); c2.appendChild(h("div",{class:"sec-title"},"Margens e despesas comerciais"));
+  // Margem de Negócio — com ícone de redefinir as margens ajustadas individualmente nos itens.
+  const nOver=contarOverrides(state.project);
+  const refreshMarg=h("button",{class:"iconbtn", title: nOver? ("Redefinir "+nOver+" item(ns) com margem individual para esta Margem de Negócio") : "Nenhum item com margem individual"},
+    h("span",{class:"ico", html:ICON_REFRESH}));
+  if(nOver){ refreshMarg.style.color="var(--vermelho)"; refreshMarg.addEventListener("click", ()=>askConfirm("Redefinir margens dos itens","Aplicar a Margem de Negócio das premissas a TODOS os itens, descartando as margens ajustadas individualmente?", ()=>{ limparOverrides(state.project); refresh(); openTab("PREMISSAS"); toast("Margens dos itens redefinidas."); })); }
+  else { refreshMarg.disabled=true; }
+  c2.appendChild(h("div",{class:"row-line"}, h("span",{class:"k"},"Margem de Negócio"),
+    h("span",{style:"display:flex; align-items:center; gap:8px"}, refreshMarg, pctInput(()=>prem.comerciais.margemNegocio, v=>upCom("margemNegocio",v)))));
+  c2.appendChild(h("div",{class:"row-line"}, h("span",{class:"k"},"Reserva Administrativa"), pctInput(()=>prem.comerciais.reservaAdministrativa, v=>upCom("reservaAdministrativa",v))));
+  c2.appendChild(h("div",{class:"row-line", style:"border-bottom:none"}, h("span",{class:"k"},"Margem de Repasse"), pctInput(()=>prem.comerciais.margemRepasse, v=>upCom("margemRepasse",v))));
+  // Resumo do projeto (ao vivo) — preenche o espaço e dá retorno imediato ao editar premissas
+  const c2b=h("div",{class:"card", style:"padding:16px"}); c2b.appendChild(h("div",{class:"sec-title"},"Resumo do projeto"));
+  // Preço-alvo editável: digite um valor "redondo" e a Margem de Negócio se ajusta sozinha.
+  function aplicarAlvo(alvo, usarIPI){
+    const res=resolverMargemNegocio(state.project, alvo, usarIPI);
+    if(!res.ok){ modal("Não foi possível ajustar", h("div",{}, res.motivo), [{label:"Fechar", primary:true}]); return; }
+    prem.comerciais.margemNegocio=res.m; refresh(); openTab("PREMISSAS");
+    toast(res.aviso ? ("Ajustado ao "+res.aviso+" possível — Margem de Negócio "+pct(res.m)) : ("Preço ajustado — Margem de Negócio agora "+pct(res.m)));
+  }
+  function moneyInput(getVal, onCommit){
+    const inp=h("input",{class:"inp num", style:"width:150px; text-align:right", value:brl(getVal())});
+    const show=()=>{ inp.value=brl(getVal()); };
+    inp.addEventListener("focus", ()=>{ inp.value=String(round2(getVal())).replace(".",","); inp.select(); });
+    inp.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); inp.blur(); } });
+    inp.addEventListener("blur", ()=>{ const v=parseBRL(inp.value); if(Number.isFinite(v) && v>0) onCommit(v); else show(); });
+    return { inp, show };
+  }
+  const totalMoney=moneyInput(()=>calcTotais(state.project).precoTotal, v=>aplicarAlvo(v,false));
+  const ipiMoney=moneyInput(()=>calcValoresImposto(state.project).comIPI, v=>aplicarAlvo(v,true));
+  const rSem=h("b",{class:"num", style:"color:var(--verde)"}),
+        rGlobal=h("b",{class:"num", style:"color:var(--azul-medio)"}), rMC=h("b",{class:"num", style:"color:var(--azul-escuro)"}), rNeg=h("b",{class:"num", style:"color:var(--azul-escuro)"}), rItens=h("b",{class:"num"});
+  const rrow=(k,v)=>h("div",{class:"row-line"}, h("span",{class:"k"},k), v);
+  c2b.appendChild(rrow("Valor total", totalMoney.inp));
+  c2b.appendChild(rrow("Valor total com IPI", ipiMoney.inp));
+  c2b.appendChild(rrow("Valor sem impostos", rSem));
+  c2b.appendChild(rrow("Margem Bruta", rGlobal));
+  c2b.appendChild(rrow("Margem de Contribuição", rMC));
+  c2b.appendChild(rrow("Margem de Negócio", rNeg));
+  c2b.appendChild(h("div",{class:"row-line", style:"border-bottom:none"}, h("span",{class:"k"},"Itens no projeto"), rItens));
+  c2b.appendChild(h("div",{class:"fs-hint", style:"margin-top:8px"},"Edite o Valor total ou o com IPI para arredondar a proposta — só a Margem de Negócio se ajusta."));
+  grid.appendChild(c1); grid.appendChild(c2); grid.appendChild(c2b);
+
+  // Parâmetros tributários — um grupo por linha (alíquotas + meses de compra/pagamento)
+  const c3=h("div",{class:"card", style:"padding:16px; grid-column:1/-1"}); c3.appendChild(h("div",{class:"sec-title"},"Parâmetros tributários (por grupo de item)"));
+  const gruposBody=h("tbody");
+  function buildGrupos(){
+    gruposBody.replaceChildren();
+    if(!(prem.grupos||[]).length){ gruposBody.appendChild(h("tr",{}, h("td",{class:"muted", colspan:"8", style:"padding:10px"},"Nenhum grupo. Use “Adicionar grupo” para criar um."))); return; }
+    prem.grupos.forEach((g,i)=>{
+      gruposBody.appendChild(h("tr",{},
+        h("td",{class:"l"}, h("input",{class:"inp", style:"width:230px", value:g.nome, placeholder:"nome do grupo", oninput:e=>{g.nome=e.target.value; autosave();}})),
+        h("td",{}, pctInput(()=>g.icms, v=>{g.icms=v===""?0:v; refresh();})),
+        h("td",{}, pctInput(()=>g.pisCofins, v=>{g.pisCofins=v===""?0:v; refresh();})),
+        h("td",{}, pctInput(()=>g.ipi, v=>{g.ipi=v===""?0:v; refresh();})),
+        h("td",{}, pctInput(()=>g.iss, v=>{g.iss=v===""?0:v; refresh();})),
+        h("td",{}, h("input",{class:"inp num small", type:"number", value:g.mesCompra, oninput:e=>{g.mesCompra=Number(e.target.value)||1; refresh();}})),
+        h("td",{}, h("input",{class:"inp num small", type:"number", value:g.mesPagamento, oninput:e=>{g.mesPagamento=Number(e.target.value)||1; refresh();}})),
+        h("td",{class:"l"}, h("button",{class:"iconbtn", title:"Remover grupo", onClick:()=>{ prem.grupos.splice(i,1); openTab("PREMISSAS"); }},"🗑"))));
+    });
+  }
+  buildGrupos();
+  c3.appendChild(h("div",{class:"scroll"}, h("table",{class:"tbl"},
+    h("thead",{}, h("tr",{}, h("th",{class:"l"},"Grupo de item"), h("th",{},"ICMS"), h("th",{},"PIS/COFINS"), h("th",{},"IPI"), h("th",{},"ISS"), h("th",{},"Mês de compra"), h("th",{},"Mês de pagamento"), h("th",{}))),
+    gruposBody)));
+  c3.appendChild(h("div",{style:"display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px"},
+    h("button",{class:"fs-btn primary", onClick:()=>{ prem.grupos.push(emptyGrupo()); openTab("PREMISSAS"); }},"＋ Adicionar grupo"),
+    h("span",{class:"fs-hint"},"Cada grupo aparece como “Tipo de material” nas famílias. O custo desembolsa no mês de pagamento do grupo.")));
+  grid.appendChild(c3);
+
+  // Condições de pagamento (parcelas)
+  const c4=h("div",{class:"card", style:"padding:16px; grid-column:1/-1"});
+  c4.appendChild(h("div",{style:"margin-bottom:8px"},
+    h("div",{class:"sec-title", style:"margin:0"},"Condições de pagamento — parcelas / marcos")));
+  const parcBody=h("tbody"); const somaCell=h("td",{class:"num"}); const somaMsg=h("td",{class:"muted", style:"font-size:12px"}); const somaValor=h("td",{class:"num"});
+  const parcValCells=[];
+  function buildParc(){
+    parcBody.replaceChildren(); parcValCells.length=0;
+    prem.parcelas.forEach((pc,i)=>{
+      const valCell=h("td",{class:"num"}); parcValCells.push(valCell);
+      parcBody.appendChild(h("tr",{},
+        h("td",{class:"l", style:"font-weight:500"},"Parcela "+(i+1)),
+        h("td",{}, pctInput(()=>pc.pct, v=>{ pc.pct=v===""?0:v; refresh(); })),
+        h("td",{class:"l"}, h("input",{class:"inp", style:"width:100%", value:pc.descricao||"", placeholder:"ex.: assinatura, entrega, comissionamento", oninput:e=>{pc.descricao=e.target.value; autosave();}})),
+        h("td",{}, h("input",{class:"inp num small", type:"number", value:pc.mes, oninput:e=>{pc.mes=Number(e.target.value)||1; refresh();}})),
+        valCell,
+        h("td",{class:"l"}, h("button",{class:"iconbtn", title:"Remover", onClick:()=>{ prem.parcelas.splice(i,1); if(!prem.parcelas.length) prem.parcelas.push({pct:0,mes:1,descricao:""}); openTab("PREMISSAS"); }},"🗑"))));
+    });
+  }
+  buildParc();
+  c4.appendChild(h("div",{class:"scroll"}, h("table",{class:"tbl"},
+    h("thead",{}, h("tr",{}, h("th",{class:"l"},"Parcela"), h("th",{},"% do valor"), h("th",{class:"l"},"Descrição / evento"), h("th",{},"Mês previsto"), h("th",{},"Valor (R$)"), h("th",{}))),
+    parcBody,
+    h("tfoot",{}, h("tr",{class:"total"}, h("td",{class:"l"},"Total"), somaCell, somaMsg, h("td",{}), somaValor, h("td",{}))))));
+  c4.appendChild(h("button",{class:"fs-btn primary", style:"margin-top:12px", onClick:()=>{ prem.parcelas.push({pct:0, mes:prem.parcelas.length+1, descricao:""}); openTab("PREMISSAS"); }},"＋ Adicionar parcela"));
+  grid.appendChild(c4);
+
+  const sync=(t)=>{
+    const vi=calcValoresImposto(state.project);
+    if(document.activeElement!==totalMoney.inp) totalMoney.show();
+    if(document.activeElement!==ipiMoney.inp) ipiMoney.show();
+    rSem.textContent=brl(vi.semImpostos);
+    rGlobal.textContent=pct(t.margens.brutaPct); rMC.textContent=pct(t.margens.mcPct); rNeg.textContent=pct(t.margens.projetoPct);
+    let nItens=0; for(const nm of ORDEM) nItens+=itensDe(state.project.familias[nm]||{}).length; rItens.textContent=String(nItens);
+    const soma=prem.parcelas.reduce((a,p)=>a+num(p.pct),0); const bad=Math.abs(soma-1)>1e-6;
+    somaCell.textContent=pct(soma); somaCell.classList.toggle("neg",bad);
+    somaMsg.textContent = bad?"a soma das parcelas deve fechar 100%":"ok"; somaMsg.classList.toggle("neg",bad);
+    somaValor.textContent=brl(soma*t.precoTotal);
+    prem.parcelas.forEach((pc,i)=>{ if(parcValCells[i]) parcValCells[i].textContent=brl(num(pc.pct)*t.precoTotal); });
+  };
+  return { node:grid, sync };
+}
+function pctInput(get,set){
+  const cur=get(); const shown = (cur===""||cur==null)?"":round4(cur*100);
+  return h("input",{class:"inp num pct", type:"number", step:"0.01", value:shown,
+    oninput:e=>{ const v=e.target.value; set(v===""?"":Number(v)/100); }});
+}
+
+const LUPA='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><line x1="15.5" y1="15.5" x2="21" y2="21"></line></svg>';
+const ICON_GRIP='<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.35"/><circle cx="8.5" cy="3" r="1.35"/><circle cx="3.5" cy="8" r="1.35"/><circle cx="8.5" cy="8" r="1.35"/><circle cx="3.5" cy="13" r="1.35"/><circle cx="8.5" cy="13" r="1.35"/></svg>';
+const ICON_COPY='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>';
+const ICON_REFRESH='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>';
+// Interpreta um valor em reais digitado (pt-BR): "1.234,56" → 1234.56; "735.000" → 735000.
+function parseBRL(s){ s=String(s==null?"":s).trim().replace(/[R$\s]/g,""); if(s==="") return NaN;
+  if(s.indexOf(",")>=0){ s=s.replace(/\./g,"").replace(",","."); } else { s=s.replace(/\.(?=\d{3}(\D|$))/g,""); }
+  const n=Number(s); return n; }
+const round2 = x => Math.round((Number(x)||0)*100)/100;
+// ---------- FAMÍLIA ----------
+function renderFamilia(nome){
+  const p=state.project, fam=p.familias[nome], prem=p.premissas, ehRep=nome===FAMILIA_REPASSE;
+  const tec=state.tecnico, NCOLS=tec?9:15;
+  const UN_OPTS=["UN","CJ","PCT","M","H","D"];
+  if(!Array.isArray(fam.grupos)) fam.grupos=[];
+  const wrap=h("div"); wrap.appendChild(h("h2",{class:"fs-h2"}, nome));
+  if(tec) wrap.appendChild(h("div",{class:"fs-hint", style:"margin:-6px 0 12px"},"Somente leitura — arquivo técnico para conferência de escopo e estrutura."));
+  if(ehRep && !tec) wrap.appendChild(h("div",{class:"banner"}, "⚠", h("span",{},
+    "Família de repasse — usa a ", h("b",{},"Margem de Repasse ("+pct(prem.comerciais.margemRepasse)+")"),
+    " no lugar da Margem de Negócio. Entra no valor total e no fluxo, mas fica fora da margem do projeto.")));
+
+  const tbody=h("tbody"); const itemRefs=[], grpRefs=[]; let dragSrc=null, dragGrp=null;
+
+  function obsButton(it){
+    const sq=h("span",{class:"obsq"});
+    const paint=()=>{ const has=it.observacoes&&String(it.observacoes).trim(); sq.style.background=has?"var(--verde)":"transparent"; sq.style.borderColor=has?"var(--verde)":"var(--cinza)"; };
+    paint();
+    const btn=h("button",{class:"lupabtn", title:(it.observacoes&&String(it.observacoes).trim())?"Ver observações":"Observações do item"}, sq);
+    btn.addEventListener("click", ()=>openObs(it, paint, tec));
+    return btn;
+  }
+  function iconBtn(title, iconHtml, onClick, extra){ return h("button",{class:"iconbtn"+(extra?" "+extra:""), title, onClick}, h("span",{class:"ico", html:iconHtml})); }
+
+  // ---- reordenar (arrastar) e copiar — só no modo comercial ----
+  function clearHints(){ tbody.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after")); }
+  function moveItem(src, gi, ii, after){
+    const fromArr=fam.grupos[src.gi] && fam.grupos[src.gi].itens; if(!fromArr) return;
+    const moved=fromArr[src.ii]; if(!moved) return;
+    fromArr.splice(src.ii,1);
+    let idx=ii; if(src.gi===gi && src.ii<ii) idx--; if(after) idx++;
+    const toArr=fam.grupos[gi].itens; idx=Math.max(0, Math.min(idx, toArr.length));
+    toArr.splice(idx,0,moved); buildRows(); edit();
+  }
+  function moveGrupo(from, gi, after){
+    const arr=fam.grupos, moved=arr[from]; if(!moved) return;
+    arr.splice(from,1); let idx=gi; if(from<gi) idx--; if(after) idx++;
+    idx=Math.max(0, Math.min(idx, arr.length)); arr.splice(idx,0,moved); buildRows(); edit();
+  }
+  function copyItem(gi, ii){ const clone=JSON.parse(JSON.stringify(fam.grupos[gi].itens[ii])); clone.uid=novoUid(); fam.grupos[gi].itens.splice(ii+1,0,clone); autoAlocarOc(state.project, clone.uid, nome, fam.grupos[gi].uid); buildRows(); edit(); toast("Item copiado."); }
+  function copyGroup(gi){ const clone=JSON.parse(JSON.stringify(fam.grupos[gi])); clone.uid=novoUid(); (clone.itens||[]).forEach(it=>it.uid=novoUid()); if(clone.titulo) clone.titulo+=" (cópia)"; fam.grupos.splice(gi+1,0,clone); buildRows(); edit(); toast("Grupo copiado."); }
+
+  // ---- linha de item — modo técnico (somente leitura) ----
+  function itemRowTec(g, gi, it, ii){
+    const custoTotalCell=h("td",{class:"num", style:"font-weight:700"});
+    itemRefs.push({it, g, custoTotal:custoTotalCell});
+    const txt=(v,cls)=>h("td",{class:cls||""}, (v==null||v==="")?h("span",{class:"muted"},"—"):String(v));
+    return h("tr",{},
+      h("td",{class:"l muted"},(gi+1)+"."+(ii+1)),
+      txt(it.codigo,"l"),
+      txt(it.descricao,"l"),
+      h("td",{class:"l", style:"text-align:center"}, obsButton(it)),
+      txt(it.tipoMaterial,"l"),
+      h("td",{class:"num"}, num(it.qtd)),
+      txt(it.unidade||"Un"),
+      h("td",{class:"num"}, brl(num(it.custoUnit))),
+      custoTotalCell);
+  }
+
+  // ---- linha de item — modo comercial (edição + arrastar + copiar) ----
+  function itemRowCom(g, gi, it, ii){
+    const opts=Array.from(new Set([...gruposNomes(prem), it.tipoMaterial].filter(Boolean)));
+    const sel=h("select",{class:"inp", style:"font-size:12px; width:150px", onchange:e=>{ it.tipoMaterial=e.target.value; edit(); }},
+      ...opts.map(t=>h("option",{value:t, selected:it.tipoMaterial===t?"selected":null}, t)));
+    const clu=h("td",{class:"num muted"}), pu=h("td",{class:"num"}), ptc=h("td",{class:"num", style:"font-weight:700"});
+    // Margem de Negócio editável por item (vermelho = ajustada individualmente). Repasse: só leitura.
+    let margInput=null; const mc=h("td", ehRep?{class:"num muted"}:{});
+    function pintaMarg(){ if(!margInput) return; const ov=temOverrideMargem(it); margInput.style.color=ov?"var(--vermelho)":""; margInput.style.fontWeight=ov?"700":""; }
+    if(ehRep){ mc.textContent=pct(num(prem.comerciais.margemRepasse)); }
+    else {
+      margInput=h("input",{class:"inp num pct small", type:"number", step:"0.01", value:round4(margemNegocioItem(it,prem)*100),
+        oninput:e=>{ const v=e.target.value; it.margemNegocio = (v===""? undefined : Number(v)/100); pintaMarg(); edit(); }});
+      mc.appendChild(margInput);
+    }
+    pintaMarg();
+    itemRefs.push({it, g, clu, pu, pt:ptc, mc, ehRep});
+    const curUn=(it.unidade||"UN").toUpperCase();
+    const unOpts=Array.from(new Set([...UN_OPTS, curUn]));
+    const unSel=h("select",{class:"inp", style:"font-size:12px; width:66px", onchange:e=>{ it.unidade=e.target.value; autosave(); }},
+      ...unOpts.map(u=>h("option",{value:u, selected:curUn===u?"selected":null}, u)));
+    const grip=h("span",{class:"drag-handle", draggable:"true", title:"Arraste para reordenar", html:ICON_GRIP});
+    const tr=h("tr",{},
+      h("td",{class:"l muted", style:"white-space:nowrap"}, grip, " ", (gi+1)+"."+(ii+1)),
+      h("td",{class:"l"}, h("input",{class:"cell-inp cod", maxlength:"14", style:"width:84px; min-width:70px", value:it.codigo||"", placeholder:"código", oninput:e=>{it.codigo=e.target.value; autosave();}})),
+      h("td",{class:"l"}, h("textarea",{class:"cell-inp", rows:"1", style:"min-width:170px; resize:vertical; white-space:normal", value:it.descricao||"", placeholder:"Descrição do item", oninput:e=>{it.descricao=e.target.value; autosave();}})),
+      h("td",{class:"l", style:"text-align:center"}, obsButton(it)),
+      h("td",{class:"l"}, sel),
+      h("td",{}, h("input",{class:"inp num small", type:"number", style:"width:60px", value:it.qtd, oninput:e=>{it.qtd=e.target.value; edit();}})),
+      h("td",{class:"c"}, unSel),
+      h("td",{}, h("input",{class:"inp num", type:"number", style:"width:104px", value:it.custoUnit, oninput:e=>{it.custoUnit=e.target.value; edit();}})),
+      h("td",{}, pctInputLive(()=>it.icms, v=>{it.icms=v;}, edit)),
+      h("td",{}, pctInputLive(()=>it.pisCofins, v=>{it.pisCofins=v;}, edit)),
+      clu, pu, ptc, mc,
+      h("td",{class:"l", style:"white-space:nowrap"},
+        iconBtn("Copiar item", ICON_COPY, ()=>copyItem(gi,ii), "copy"),
+        h("button",{class:"iconbtn", title:"Remover item", onClick:()=>{ g.itens.splice(ii,1); buildRows(); edit(); }},"🗑")));
+    grip.addEventListener("dragstart", e=>{ dragSrc={gi,ii}; tr.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; try{e.dataTransfer.setData("text/plain","item");}catch(_){ } try{e.dataTransfer.setDragImage(tr,24,14);}catch(_){ } });
+    grip.addEventListener("dragend", ()=>{ tr.classList.remove("dragging"); clearHints(); dragSrc=null; });
+    tr.addEventListener("dragover", e=>{ if(!dragSrc) return; e.preventDefault(); e.dataTransfer.dropEffect="move"; const r=tr.getBoundingClientRect(); const after=(e.clientY-r.top)>r.height/2; clearHints(); tr.classList.add(after?"drop-after":"drop-before"); });
+    tr.addEventListener("dragleave", ()=>{ tr.classList.remove("drop-before","drop-after"); });
+    tr.addEventListener("drop", e=>{ if(!dragSrc) return; e.preventDefault(); const r=tr.getBoundingClientRect(); const after=(e.clientY-r.top)>r.height/2; const s=dragSrc; clearHints(); moveItem(s, gi, ii, after); });
+    return tr;
+  }
+
+  function grupoHead(g, gi){
+    if(tec){
+      return h("tr",{class:"grp"},
+        h("td",{class:"l", style:"font-weight:800"}, gi+1),
+        h("td",{class:"l", colspan:String(NCOLS-1)}, g.titulo? g.titulo : h("span",{class:"muted", style:"font-weight:600"},"(grupo sem título)")));
+    }
+    const grpGrip=h("span",{class:"drag-handle", draggable:"true", title:"Arraste para reordenar o grupo", html:ICON_GRIP});
+    const qtdInp=h("input",{class:"inp num small", type:"number", min:"1", style:"width:52px", value:(g.qtd==null?1:g.qtd), oninput:e=>{ g.qtd=(e.target.value===""?1:Number(e.target.value)); edit(); }});
+    const tr=h("tr",{class:"grp"},
+      h("td",{class:"l", style:"font-weight:800; white-space:nowrap"}, grpGrip, " ", gi+1),
+      h("td",{class:"l", colspan:String(NCOLS-2)}, h("div",{style:"display:flex; gap:12px; align-items:center"},
+        h("input",{class:"cell-inp grp-title", value:g.titulo||"", placeholder:"Título do grupo (ex.: Módulo de bombeamento)", oninput:e=>{g.titulo=e.target.value; autosave();}}),
+        h("label",{style:"display:flex; gap:5px; align-items:center; font-size:11px; font-weight:600; color:var(--cinza); white-space:nowrap; text-transform:none; letter-spacing:0"}, "Qtd do grupo", qtdInp))),
+      h("td",{class:"l", style:"white-space:nowrap"},
+        iconBtn("Copiar grupo", ICON_COPY, ()=>copyGroup(gi), "copy"),
+        h("button",{class:"iconbtn", title:"Remover grupo", onClick:()=>{ fam.grupos.splice(gi,1); buildRows(); edit(); }},"🗑")));
+    grpGrip.addEventListener("dragstart", e=>{ dragGrp=gi; tr.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; try{e.dataTransfer.setData("text/plain","g");}catch(_){ } try{e.dataTransfer.setDragImage(tr,20,12);}catch(_){ } });
+    grpGrip.addEventListener("dragend", ()=>{ tr.classList.remove("dragging"); clearHints(); dragGrp=null; });
+    tr.addEventListener("dragover", e=>{
+      if(dragGrp!=null){ e.preventDefault(); e.dataTransfer.dropEffect="move"; const r=tr.getBoundingClientRect(); const after=(e.clientY-r.top)>r.height/2; clearHints(); tr.classList.add(after?"drop-after":"drop-before"); return; }
+      if(dragSrc){ e.preventDefault(); e.dataTransfer.dropEffect="move"; clearHints(); tr.classList.add("drop-after"); } });
+    tr.addEventListener("dragleave", ()=>{ tr.classList.remove("drop-before","drop-after"); });
+    tr.addEventListener("drop", e=>{
+      if(dragGrp!=null){ e.preventDefault(); const r=tr.getBoundingClientRect(); const after=(e.clientY-r.top)>r.height/2; const from=dragGrp; clearHints(); moveGrupo(from, gi, after); return; }
+      if(dragSrc){ e.preventDefault(); const s=dragSrc; clearHints(); moveItem(s, gi, 0, false); } });
+    return tr;
+  }
+  function addRow(gi){
+    return h("tr",{class:"addrow"}, h("td",{colspan:String(NCOLS), style:"padding:8px 10px"},
+      h("div",{style:"display:flex; gap:8px; flex-wrap:wrap"},
+        h("button",{class:"fs-btn", onClick:()=>{ const ni=emptyItem(gruposNomes(prem)[0]||TIPO.GRACO); fam.grupos[gi].itens.push(ni); autoAlocarOc(state.project, ni.uid, nome, fam.grupos[gi].uid); buildRows(); edit(); }},"＋ Novo item"),
+        h("button",{class:"fs-btn", onClick:()=>{ fam.grupos.splice(gi+1,0,emptyGrupoFamilia()); buildRows(); edit(); }},"＋ Novo grupo"))));
+  }
+  // Subtotal do grupo — nas mesmas colunas dos itens (custo total e, no comercial, preço total).
+  function grupoSub(g){
+    const gq=grupoQtd(g);
+    if(tec){ // no técnico não há campo editável de qtd — o rótulo mostra o multiplicador
+      let custo=0; for(const it of (g.itens||[])) custo += num(it.custoUnit)*num(it.qtd)*gq;
+      return h("tr",{class:"grp-sub"}, h("td",{class:"l lbl", colspan:String(NCOLS-1)}, "Total do grupo"+(gq!==1?(" (× "+gq+")"):"")), h("td",{class:"num"}, brl(custo)));
+    }
+    const cCusto=h("td",{class:"num"}), cPreco=h("td",{class:"num"});
+    grpRefs.push({g, custo:cCusto, preco:cPreco});
+    return h("tr",{class:"grp-sub"},
+      h("td",{class:"l lbl", colspan:"10"}, "Total do grupo"),
+      cCusto, h("td",{}), cPreco, h("td",{}), h("td",{}));
+  }
+  function buildRows(){
+    tbody.replaceChildren(); itemRefs.length=0; grpRefs.length=0;
+    if(!fam.grupos.length){
+      tbody.appendChild(h("tr",{}, h("td",{class:"muted", colspan:String(NCOLS), style:"text-align:center; padding:22px"}, tec?"Sem itens neste arquivo.":"Nenhum grupo ainda. Crie o primeiro grupo de equipamentos.")));
+      if(!tec) tbody.appendChild(h("tr",{class:"addrow"}, h("td",{colspan:String(NCOLS), style:"padding:8px 10px"},
+        h("button",{class:"fs-btn primary", onClick:()=>{ fam.grupos.push(emptyGrupoFamilia()); buildRows(); edit(); }},"＋ Novo grupo"))));
+      return;
+    }
+    fam.grupos.forEach((g,gi)=>{
+      if(!Array.isArray(g.itens)) g.itens=[];
+      tbody.appendChild(grupoHead(g,gi));
+      g.itens.forEach((it,ii)=>tbody.appendChild(tec?itemRowTec(g,gi,it,ii):itemRowCom(g,gi,it,ii)));
+      if(g.itens.length) tbody.appendChild(grupoSub(g));
+      if(!tec) tbody.appendChild(addRow(gi));
+    });
+  }
+  let thead, foot, footCusto, footPreco, footMc, footCustoTot;
+  if(tec){
+    thead=h("thead",{}, h("tr",{},
+      h("th",{class:"l"},"#"), h("th",{class:"l"},"Código"), h("th",{class:"l"},"Descrição"), h("th",{class:"l", style:"text-align:center"},"Obs"), h("th",{class:"l"},"Tipo de material"),
+      h("th",{},"Qtd"), h("th",{},"Unidade"), h("th",{},"Custo unit."), h("th",{},"Custo total")));
+    footCustoTot=h("td",{class:"num"});
+    foot=h("tfoot",{}, h("tr",{class:"total"}, h("td",{class:"l", colspan:"8"},"Totais — "+nome), footCustoTot));
+  } else {
+    thead=h("thead",{}, h("tr",{},
+      h("th",{class:"l"},"#"), h("th",{class:"l"},"Código"), h("th",{class:"l"},"Descrição"), h("th",{class:"l", style:"text-align:center"},"Obs"), h("th",{class:"l"},"Tipo de material"),
+      h("th",{},"Qtd"), h("th",{class:"c"},"UN"), h("th",{},"Custo unit."), h("th",{},"ICMS"), h("th",{},"PIS/COF"),
+      h("th",{},"Custo líq. un."), h("th",{},"Preço unit."), h("th",{},"Preço total"), h("th",{},"Margem Neg."), h("th",{})));
+    footCusto=h("td",{class:"num"}); footPreco=h("td",{class:"num"}); footMc=h("td",{class:"num"});
+    foot=h("tfoot",{}, h("tr",{class:"total"}, h("td",{class:"l", colspan:"10"},"Totais — "+nome), footCusto, h("td",{}), footPreco, footMc, h("td",{})));
+  }
+  buildRows();
+  wrap.appendChild(h("div",{class:"card scroll", style:"padding:0"}, h("table",{class:"tbl compact", style:"width:100%"}, thead, tbody, foot)));
+
+  function paintCells(){
+    let custo=0, preco=0, negRs=0;
+    for(const ref of itemRefs){ const gq=grupoQtd(ref.g);
+      if(tec){ const ct=num(ref.it.custoUnit)*num(ref.it.qtd)*gq; custo+=ct; ref.custoTotal.textContent=brl(ct); }
+      else { const r=calcItem(ref.it, prem, ehRep, gq); custo+=r.custoTotal; preco+=r.precoTotal; negRs+=r.precoTotal*r.margemNegocio;
+        ref.clu.textContent=brl(r.custoLiqUnit);
+        ref.pu.textContent = r.divisorValido? brl(r.precoUnit) : "inválido";
+        ref.pt.textContent = r.divisorValido? brl(r.precoTotal) : "—";
+        ref.pu.classList.toggle("neg", !r.divisorValido);
+      }
+    }
+    for(const gr of grpRefs){ const gq=grupoQtd(gr.g); let gc=0, gp=0;
+      for(const it of (gr.g.itens||[])){ const r=calcItem(it, prem, ehRep, gq); gc+=r.custoTotal; gp+=r.precoTotal; }
+      gr.custo.textContent=brl(gc); gr.preco.textContent=brl(gp); }
+    if(tec){ footCustoTot.textContent=brl(custo); }
+    else { footCusto.textContent=brl(custo); footPreco.textContent=brl(preco); footMc.textContent=pct(preco?negRs/preco:0); }
+  }
+  function edit(){ paintCells(); refresh(); }
+  return { node:wrap, sync:paintCells, _edit:edit };
+}
+function openObs(it, paint, readOnly){
+  const titulo="Observações"+(it.descricao?(" — "+it.descricao):"");
+  if(readOnly && !(it.observacoes && String(it.observacoes).trim())){
+    modal(titulo, h("div",{class:"muted"},"Sem observações para este item."), [{label:"Fechar", primary:true}]); return;
+  }
+  const ta=h("textarea",{class:"fs-json", style:"height:180px; font-family:inherit; font-size:13px"});
+  ta.value=it.observacoes||"";
+  if(readOnly) ta.setAttribute("readonly","readonly");
+  else ta.addEventListener("input", ()=>{ it.observacoes=ta.value; });
+  const nota=readOnly?"Observações do item (somente leitura).":"Anotações internas deste item (uso interno — não vão para o cliente).";
+  const actions=readOnly?[{label:"Fechar", primary:true}]
+    :[ { label:"Salvar", primary:true, onClick:()=>{ it.observacoes=ta.value; if(paint) paint(); autosave(); } } ];
+  modal(titulo,
+    h("div",{}, h("div",{class:"muted", style:"margin-bottom:8px; font-size:13px"}, nota), ta),
+    actions);
+}
+function pctInputLive(get,set,after){
+  const cur=get(); const shown=(cur===""||cur==null)?"":round4(cur*100);
+  return h("input",{class:"inp num pct small", type:"number", step:"0.01", value:shown, placeholder:"–",
+    oninput:e=>{ const v=e.target.value; set(v===""?"":Number(v)/100); after&&after(); }});
+}
+
+// ---------- FLUXO ----------
+function renderFluxo(f){
+  const wrap=h("div");
+  const mm=calcTotais(state.project).margens;
+  const resultadoLiquido = f.resultado - mm.impostosRs - mm.reservaAdmTotalRs; // bruto − impostos − reserva administrativa
+  wrap.appendChild(h("div",{class:"capa-row4"},
+    statCard("Total de receitas", brl(f.totalReceita), "faturamento no horizonte", "var(--verde)", null),
+    statCard("Total de custos", brl(f.totalCusto), "desembolsos no horizonte", "var(--vermelho)", null),
+    statCard("Resultado bruto", brl(f.resultado), "receitas − custos", "var(--azul-medio)", null),
+    statCard("Resultado líquido", brl(resultadoLiquido), "bruto − impostos − reserva adm.", "var(--azul-escuro)", null),
+  ));
+  const chartCard=h("div",{class:"card", style:"padding:16px; margin-bottom:16px"});
+  chartCard.appendChild(h("div",{class:"sec-title"},"Fluxo de caixa mensal"));
+  const chartHost=h("div"); chartCard.appendChild(chartHost);
+  wrap.appendChild(chartCard);
+  const entregaMes=Math.ceil(num(state.project.meta.prazoEntregaDias)/30)||0;
+  const drawChart=()=>{ const w=chartHost.clientWidth||chartHost.getBoundingClientRect().width||900; chartHost.replaceChildren(fluxoChart(f.linhas, Math.round(w), entregaMes)); };
+  drawChart(); // desenha já (largura de fallback); o observer reajusta ao tamanho real
+  try{ const ro=new ResizeObserver(()=>drawChart()); ro.observe(chartHost); }catch(e){ setTimeout(drawChart,0); }
+  // tabela
+  const head=h("tr",{}, h("th",{class:"l"},"Fluxo de caixa"), ...f.linhas.map(l=>h("th",{},"M"+l.mes)));
+  const rowE=h("tr",{}, h("td",{class:"l pos", style:"font-weight:600"},"▲ Entradas"), ...f.linhas.map(l=>cellOrDash(l.entradas)));
+  const rowS=h("tr",{}, h("td",{class:"l neg", style:"font-weight:600"},"▼ Saídas"), ...f.linhas.map(l=>cellOrDash(l.saidas)));
+  const rowA=h("tr",{class:"total"}, h("td",{class:"l"},"◆ Saldo acumulado"), ...f.linhas.map(l=>{ const td=h("td",{class:"num"}, brl(l.saldoAcumulado)); if(l.saldoAcumulado<0) td.classList.add("neg"); return td; }));
+  wrap.appendChild(h("div",{class:"card scroll", style:"padding:0"}, h("table",{class:"tbl", style:"min-width:"+(120+f.linhas.length*70)+"px"},
+    h("thead",{}, head), h("tbody",{}, rowE, rowS, rowA))));
+  wrap.appendChild(h("div",{class:"fs-hint", style:"margin-top:10px; display:flex; gap:6px; align-items:flex-start"},
+    "⚠", h("span",{},"Cada custo desembolsa no ",b("mês de pagamento do seu grupo"),", definido na aba Premissas. Passe o mouse nas barras para ver a composição por grupo.")));
+  return wrap;
+}
+function b(t){ return h("b",{},t); }
+function cellOrDash(v){ if(!v) return h("td",{class:"muted"},"–"); const td=h("td",{class:"num"}, brl(v)); if(v<0) td.classList.add("neg"); return td; }
+function kfmt(v){ if(!v) return ""; const s=v/1000; const abs=Math.abs(s); const d=abs>=100?0:1; return s.toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:d})+"k"; }
+const TIPO_LABEL={ [TIPO.GRACO]:"Equipamentos Graco", [TIPO.MATERIAL]:"Material Nacional", [TIPO.SERVICO_ENG]:"Serviço — Engenharia", [TIPO.SERVICO_TEC]:"Serviço — Técnico", [TIPO.DESPESA]:"Despesa" };
+function saidaTipHTML(l){
+  const ents=Object.entries(l.saidasPorTipo||{}).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+  let s="<b>M"+l.mes+" · Saídas "+brl(l.saidas)+"</b>";
+  for(const [t,v] of ents) s+="<br>"+(TIPO_LABEL[t]||t)+": "+brl(v);
+  return s;
+}
+function niceTicks(min,max,count){
+  const range=(max-min)||1; let step=Math.pow(10,Math.floor(Math.log10(range/count)));
+  const err=range/count/step; if(err>=7.5)step*=10; else if(err>=3.5)step*=5; else if(err>=1.5)step*=2;
+  const ticks=[]; for(let v=Math.ceil(min/step)*step; v<=max+step*0.5; v+=step) ticks.push(Math.round(v/step)*step);
+  return ticks;
+}
+function fluxoChart(linhas, widthPx, entregaMes){
+  const n=linhas.length||1, padL=56, padR=16, padT=26, padB=38;
+  const W=Math.max(360, widthPx||900), H=334, plotH=H-padT-padB, slot=(W-padL-padR)/n;
+  let yMax=0, yMin=0;
+  for(const l of linhas){ yMax=Math.max(yMax, l.entradas, l.saldoAcumulado); yMin=Math.min(yMin, -l.saidas, l.saldoAcumulado); }
+  if(yMax===0&&yMin===0) yMax=1;
+  const pad=(yMax-yMin)*0.08||1; yMax+=pad; yMin-=pad;
+  const span=(yMax-yMin)||1;
+  const yPix=v=>padT+(yMax-v)/span*plotH;
+  const SVG="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(SVG,"svg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("width","100%"); svg.setAttribute("height",H); svg.style.display="block";
+  const add=(tag,at,txt)=>{ const e=document.createElementNS(SVG,tag); for(const k in at) e.setAttribute(k,at[k]); if(txt!=null) e.textContent=txt; svg.appendChild(e); return e; };
+  const col=nm=>getComputedStyle(document.documentElement).getPropertyValue(nm).trim();
+  const lbl=(x,y,txt,fill)=>add("text",{x,y,"text-anchor":"middle","font-size":10,"font-family":"Arial","font-weight":700,fill},txt);
+  // grade Y com valores de referência (lateral esquerda)
+  add("text",{x:6,y:13,"font-size":10,"font-family":"Arial",fill:col("--cinza")},"R$ mil");
+  for(const tk of niceTicks(yMin,yMax,5)){
+    const y=yPix(tk), isZero=Math.abs(tk)<1e-9;
+    add("line",{x1:padL,y1:y,x2:W-padR,y2:y, stroke:isZero?col("--cinza"):col("--linha"), "stroke-width":1, "stroke-dasharray":isZero?"":"3 3"});
+    add("text",{x:padL-8,y:y+3,"text-anchor":"end","font-size":10,"font-family":"Arial",fill:col("--cinza")}, kfmt(tk)||"0");
+  }
+  // faixa do mês previsto de entrega
+  if(entregaMes>=1 && entregaMes<=n){
+    const bx=padL+(entregaMes-1)*slot;
+    add("rect",{x:bx, y:padT, width:slot, height:plotH, fill:col("--azul-medio"), opacity:0.12});
+    add("line",{x1:bx, y1:padT, x2:bx, y2:padT+plotH, stroke:col("--azul-medio"), "stroke-width":1.5, "stroke-dasharray":"4 3"});
+    add("text",{x:bx+slot/2, y:padT-8, "text-anchor":"middle", "font-size":10, "font-family":"Arial", "font-weight":700, fill:col("--azul-medio")}, "Entrega (M"+entregaMes+")");
+  }
+  const zero=yPix(0), bw=slot*0.46;
+  linhas.forEach((l,i)=>{
+    const cx=padL+i*slot+slot/2;
+    if(l.entradas>0){ const y=yPix(l.entradas); add("rect",{x:cx-bw/2,y,width:bw,height:Math.max(0,zero-y),fill:col("--verde"),rx:2}); lbl(cx,y-4,kfmt(l.entradas),col("--verde")); }
+    if(l.saidas>0){ const yb=yPix(-l.saidas); add("rect",{x:cx-bw/2,y:zero,width:bw,height:Math.max(0,yb-zero),fill:col("--vermelho"),rx:2}); lbl(cx,yb+12,kfmt(l.saidas),col("--vermelho")); }
+    add("text",{x:cx,y:H-18,"text-anchor":"middle","font-size":10,"font-family":"Arial",fill:col("--cinza")},"M"+l.mes);
+  });
+  const pts=linhas.map((l,i)=>`${padL+i*slot+slot/2},${yPix(l.saldoAcumulado)}`).join(" ");
+  add("polyline",{points:pts,fill:"none",stroke:col("--azul-medio"),"stroke-width":2.5});
+  const wrap=h("div",{class:"chart-wrap"}); wrap.appendChild(svg);
+  const tip=h("div",{class:"fs-tip"}); wrap.appendChild(tip);
+  const showTip=(elem,html)=>{ const cr=elem.getBoundingClientRect(), pr=wrap.getBoundingClientRect(); tip.innerHTML=html; tip.style.left=(cr.left-pr.left+cr.width/2)+"px"; tip.style.top=(cr.top-pr.top)+"px"; tip.style.opacity="1"; };
+  const hideTip=()=>{ tip.style.opacity="0"; };
+  // áreas de hover nas barras (entradas/saídas) — mostram a composição
+  linhas.forEach((l,i)=>{
+    const cx=padL+i*slot+slot/2;
+    const mkHit=(y,hgt,html)=>{ if(hgt<=0) return; const r=add("rect",{x:cx-bw/2,y,width:bw,height:hgt,fill:"transparent"}); r.style.cursor="pointer"; r.addEventListener("mouseenter",()=>showTip(r,html)); r.addEventListener("mouseleave",hideTip); };
+    if(l.entradas>0) mkHit(yPix(l.entradas), zero-yPix(l.entradas), "<b>M"+l.mes+" · Entradas "+brl(l.entradas)+"</b><br>faturamento das parcelas");
+    if(l.saidas>0) mkHit(zero, yPix(-l.saidas)-zero, saidaTipHTML(l));
+  });
+  // linha acumulado — valor por dot no hover
+  linhas.forEach((l,i)=>{
+    const cx=padL+i*slot+slot/2, cy=yPix(l.saldoAcumulado);
+    add("circle",{cx,cy,r:3.5,fill:"#fff",stroke:col("--azul-medio"),"stroke-width":2});
+    const hit=add("circle",{cx,cy,r:12,fill:"transparent"}); hit.style.cursor="pointer";
+    hit.addEventListener("mouseenter",()=>showTip(hit,"<b>M"+l.mes+" · acumulado "+brl(l.saldoAcumulado)+"</b>"));
+    hit.addEventListener("mouseleave",hideTip);
+  });
+  return wrap;
+}
+
+// ---------- ESPELHO DA OC ----------
+function renderEspelho(){
+  const p=state.project; if(!p.oc) p.oc={linhas:[]};
+  computed(); // garante uids + índice de impostos + limpeza
+  const mp=itemPorUid(p);
+  const grupoPorUid=(uid)=>{ for(const nome of ORDEM) for(const g of ((p.familias[nome]||{}).grupos||[])) if(g.uid===uid) return g; return null; };
+  const wrap=h("div");
+  wrap.appendChild(h("h2",{class:"fs-h2"},"Espelho da OC"));
+  wrap.appendChild(h("div",{class:"fs-hint", style:"margin:-6px 0 12px"},"Cada linha é um item faturável. A alíquota (NCM) da linha forma o preço dos itens nela — permite montar a OC do jeito mais competitivo (ex.: Graco em revenda)."));
+
+  const NCOLS=13, tbody=h("tbody"), rowRefs=[]; let dragSrc=null;
+  const foot={ comImp:h("td",{class:"num", style:"font-weight:800"}), semImp:h("td",{class:"num pos", style:"font-weight:800"}) };
+  const bannerHost=h("div",{style:"margin-top:12px"});
+  const onEdit=()=>{ refresh(); repaint(); };
+  const pctIn=(get,set)=>h("input",{class:"inp num pct small", type:"number", step:"0.01", value:round4(get()*100), oninput:e=>{ const v=e.target.value; set(v===""?0:Number(v)/100); onEdit(); }});
+
+  function linhaRow(L, i){
+    const c=calcLinhaOc(L, p);
+    const grip=h("span",{class:"drag-handle", draggable:"true", title:"Arraste para reordenar", html:ICON_GRIP});
+    const qtdInp=h("input",{class:"inp num small", type:"number", style:"width:56px", value:c.qtd, oninput:e=>{ const v=e.target.value; L.qtdOverride=(v===""?null:Number(v)); onEdit(); }});
+    if(c.qtdAlterada){ qtdInp.style.color="var(--vermelho)"; qtdInp.style.fontWeight="700"; }
+    const vUnit=h("td",{class:"num"}, brl(c.valorUnit)), vTotal=h("td",{class:"num", style:"font-weight:700"}, brl(c.valorTotal));
+    rowRefs.push({L, vUnit, vTotal, qtdInp});
+    const tr=h("tr",{},
+      h("td",{class:"l muted", style:"white-space:nowrap"}, grip, " ", String(i+1)),
+      h("td",{class:"l"}, h("div",{style:"display:flex; gap:6px; align-items:center"},
+        h("textarea",{class:"cell-inp", rows:"1", style:"min-width:220px; resize:vertical; white-space:normal", value:L.descricao||"", placeholder:"descrição da linha", oninput:e=>{L.descricao=e.target.value; autosave();}}),
+        h("button",{class:"lnk", style:"white-space:nowrap", onClick:()=>abrirComposicao(i)}, "itens ("+c.nItens+")"))),
+      h("td",{class:"c"}, h("input",{class:"cell-inp", style:"min-width:90px", value:L.ncm||"", placeholder:"NCM", oninput:e=>{L.ncm=e.target.value; autosave();}})),
+      h("td",{class:"c"}, qtdInp),
+      h("td",{class:"c"}, h("input",{class:"cell-inp", style:"width:44px", value:L.un||"", placeholder:"un", oninput:e=>{L.un=e.target.value; autosave();}})),
+      h("td",{class:"c"}, pctIn(()=>num(L.icms), v=>L.icms=v)),
+      h("td",{class:"c"}, pctIn(()=>num(L.pisCofins), v=>L.pisCofins=v)),
+      h("td",{class:"c"}, pctIn(()=>num(L.iss), v=>L.iss=v)),
+      vUnit,
+      h("td",{class:"c"}, pctIn(()=>num(L.ipi), v=>L.ipi=v)),
+      vTotal,
+      h("td",{class:"c"}, h("input",{class:"cell-inp", style:"width:52px; text-align:center", value:L.mesFaturamento||"", placeholder:"mês", oninput:e=>{L.mesFaturamento=e.target.value; autosave();}})),
+      h("td",{class:"l"}, h("button",{class:"iconbtn", title:"Remover linha", onClick:()=>{ p.oc.linhas.splice(i,1); openTab("OC"); }},"🗑")));
+    grip.addEventListener("dragstart", e=>{ dragSrc=i; tr.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; try{e.dataTransfer.setData("text/plain","l");}catch(_){ } try{e.dataTransfer.setDragImage(tr,20,12);}catch(_){ } });
+    grip.addEventListener("dragend", ()=>{ tr.classList.remove("dragging"); dragSrc=null; tbody.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after")); });
+    tr.addEventListener("dragover", e=>{ if(dragSrc==null) return; e.preventDefault(); const r=tr.getBoundingClientRect(); const after=(e.clientY-r.top)>r.height/2; tbody.querySelectorAll(".drop-before,.drop-after").forEach(el=>el.classList.remove("drop-before","drop-after")); tr.classList.add(after?"drop-after":"drop-before"); });
+    tr.addEventListener("drop", e=>{ if(dragSrc==null) return; e.preventDefault(); const r=tr.getBoundingClientRect(); const after=(e.clientY-r.top)>r.height/2; let dst=i+(after?1:0); const s=dragSrc; const moved=p.oc.linhas.splice(s,1)[0]; if(s<dst) dst--; p.oc.linhas.splice(dst,0,moved); openTab("OC"); });
+    return tr;
+  }
+  function buildRows(){
+    tbody.replaceChildren(); rowRefs.length=0;
+    if(!p.oc.linhas.length) tbody.appendChild(h("tr",{}, h("td",{class:"muted", colspan:String(NCOLS), style:"text-align:center; padding:22px"},"Nenhuma linha ainda. Clique em “Adicionar linha” e escolha os itens que a compõem.")));
+    p.oc.linhas.forEach((L,i)=>tbody.appendChild(linhaRow(L,i)));
+    const na=calcNaoAlocado(p);
+    if(na.n>0) tbody.appendChild(h("tr",{style:"background:color-mix(in srgb, var(--vermelho) 7%, #fff)"},
+      h("td",{class:"l"},"—"), h("td",{class:"l", colspan:"7"}, h("b",{style:"color:var(--vermelho)"},"⚠ Não alocado — "+na.n+" item(ns) fora de qualquer linha")),
+      h("td",{class:"num"},"—"), h("td",{}), h("td",{class:"num", style:"font-weight:700"}, brl(na.comIPI)), h("td",{colspan:"2"})));
+  }
+  function repaint(){
+    for(const rr of rowRefs){ const c=calcLinhaOc(rr.L, p); rr.vUnit.textContent=brl(c.valorUnit); rr.vTotal.textContent=brl(c.valorTotal);
+      rr.qtdInp.style.color=c.qtdAlterada?"var(--vermelho)":""; rr.qtdInp.style.fontWeight=c.qtdAlterada?"700":""; }
+    updateFooter(); updateBanner(); renderTabs();
+  }
+  function updateFooter(){ let comImp=0, semImp=0; for(const L of p.oc.linhas){ const c=calcLinhaOc(L,p); comImp+=c.valorTotal; semImp+=c.semImpostos; } const na=calcNaoAlocado(p); foot.comImp.textContent=brl(comImp+na.comIPI); foot.semImp.textContent=brl(semImp+na.semImp); }
+  function updateBanner(){ const d=ocDivergencias(p); bannerHost.replaceChildren();
+    if(!d.total) bannerHost.appendChild(h("div",{class:"banner", style:"background:color-mix(in srgb, var(--verde) 10%, #fff); border-color:color-mix(in srgb, var(--verde) 30%, #fff); color:var(--verde)"},"✓ Todos os itens alocados e quantidades normais."));
+    else { const m=[]; if(d.naoAlocados) m.push(d.naoAlocados+" item(ns) não alocado(s)"); if(d.qtdAlteradas) m.push(d.qtdAlteradas+" linha(s) com quantidade alterada (simulação)"); bannerHost.appendChild(h("div",{class:"banner err"},"⚠ Pendências: "+m.join(" · "))); } }
+
+  const thead=h("thead",{}, h("tr",{},
+    h("th",{class:"l"},"#"), h("th",{class:"l"},"Descrição"), h("th",{class:"c"},"NCM"), h("th",{class:"c"},"QTD"), h("th",{class:"c"},"UN"),
+    h("th",{class:"c"},"ICMS"), h("th",{class:"c"},"PIS/COFINS"), h("th",{class:"c"},"ISS"), h("th",{},"Valor Unit."), h("th",{class:"c"},"IPI"), h("th",{},"Valor Total"), h("th",{class:"c"},"Mês fat."), h("th",{})));
+  const tfoot=h("tfoot",{},
+    h("tr",{class:"total"}, h("td",{class:"l", colspan:"10"},"Total com impostos"), foot.comImp, h("td",{colspan:"2"})),
+    h("tr",{class:"total"}, h("td",{class:"l", colspan:"10"},"Total sem impostos"), foot.semImp, h("td",{colspan:"2"})));
+  buildRows(); updateFooter();
+  wrap.appendChild(h("div",{class:"card scroll", style:"padding:0"}, h("table",{class:"tbl compact", style:"width:100%"}, thead, tbody, tfoot)));
+  wrap.appendChild(bannerHost); updateBanner();
+  wrap.appendChild(h("div",{style:"display:flex; gap:8px; flex-wrap:wrap; margin-top:12px"},
+    h("button",{class:"fs-btn primary", onClick:()=>{ p.oc.linhas.push(emptyLinhaOc()); openTab("OC"); }},"＋ Adicionar linha"),
+    h("button",{class:"fs-btn", onClick:()=>abrirBreakdown()},"⤢ Cost Break Down")));
+  wrap.appendChild(h("div",{class:"fs-hint", style:"margin-top:10px"}, "Sem quantidade alterada, o total do espelho reconcilia com a Capa e com o Resumo do projeto."));
+
+  function abrirComposicao(idx){
+    const L=p.oc.linhas[idx], dl=linhaDeUid(p);
+    const selFam=new Set(L.dynFamilias||[]), selGru=new Set(L.dynGrupos||[]), selIt=new Set(L.itens||[]);
+    const host=h("div",{style:"max-height:54vh; overflow:auto; font-size:13px"});
+    const famCompleta=nome=>{ const u=itensDe(p.familias[nome]||{}).map(it=>it.uid); return u.length>0 && u.every(x=>selIt.has(x)); };
+    function toggleFamilia(nome,on){ const fam=p.familias[nome]||{grupos:[]}; if(on){ selFam.add(nome); for(const g of fam.grupos){ selGru.add(g.uid); for(const it of g.itens) selIt.add(it.uid); } } else { selFam.delete(nome); for(const g of fam.grupos){ selGru.delete(g.uid); for(const it of g.itens) selIt.delete(it.uid); } } render(); }
+    function toggleGrupo(nome,g,on){ if(on){ selGru.add(g.uid); for(const it of g.itens) selIt.add(it.uid); } else { selGru.delete(g.uid); selFam.delete(nome); for(const it of g.itens) selIt.delete(it.uid); } render(); }
+    function toggleItem(nome,g,it,on){ if(on) selIt.add(it.uid); else { selIt.delete(it.uid); selGru.delete(g.uid); selFam.delete(nome); } render(); }
+    function render(){ host.replaceChildren();
+      ORDEM.forEach(nome=>{ const fam=p.familias[nome]||{grupos:[]}; if(!itensDe(fam).length) return;
+        const famChk=h("input",{type:"checkbox"}); famChk.checked=famCompleta(nome); famChk.addEventListener("change",()=>toggleFamilia(nome,famChk.checked));
+        host.appendChild(h("div",{style:"display:flex; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--linha); font-weight:700"}, famChk, h("span",{},nome)));
+        (fam.grupos||[]).forEach(g=>{ const gu=g.itens.map(it=>it.uid); const gChk=h("input",{type:"checkbox"}); gChk.checked=gu.length>0 && gu.every(x=>selIt.has(x)); gChk.addEventListener("change",()=>toggleGrupo(nome,g,gChk.checked));
+          host.appendChild(h("div",{style:"display:flex; align-items:center; gap:8px; padding:3px 0 3px 18px; font-weight:600; color:var(--azul-medio)"}, gChk, h("span",{}, g.titulo||"(grupo sem título)")));
+          g.itens.forEach(it=>{ const usada=dl.get(it.uid), outra=(usada!=null && usada!==idx);
+            const iChk=h("input",{type:"checkbox"}); iChk.checked=selIt.has(it.uid); iChk.addEventListener("change",()=>toggleItem(nome,g,it,iChk.checked));
+            host.appendChild(h("div",{style:"display:flex; align-items:center; gap:8px; padding:2px 0 2px 40px"}, iChk, h("span",{style:"flex:1"}, it.descricao||"(sem descrição)"),
+              outra? h("span",{style:"font-size:11px; color:var(--vermelho)"},"na Linha "+(usada+1)) : null)); });
+        });
+      });
+    }
+    render();
+    modal("Compor linha "+(idx+1), host, [ { label:"Cancelar" },
+      { label:"Aplicar", primary:true, onClick:()=>{
+        L.itens=[...selIt]; L.dynFamilias=[...selFam]; L.dynGrupos=[...selGru];
+        p.oc.linhas.forEach(o=>{ if(o===L) return; const antes=o.itens.length; o.itens=o.itens.filter(u=>!selIt.has(u));
+          if(o.itens.length!==antes){ o.dynFamilias=(o.dynFamilias||[]).filter(f=>itensDe(p.familias[f]||{}).every(it=>o.itens.includes(it.uid)));
+            o.dynGrupos=(o.dynGrupos||[]).filter(gu=>{ const g=grupoPorUid(gu); return g && g.itens.every(it=>o.itens.includes(it.uid)); }); } });
+        if(selIt.size && !num(L.icms)&&!num(L.pisCofins)&&!num(L.iss)&&!num(L.ipi)){ const f=mp.get([...selIt][0]); if(f){ const g=grupoPorNome(f.it.tipoMaterial, p.premissas); L.icms=num(g.icms); L.pisCofins=num(g.pisCofins); L.iss=num(g.iss); L.ipi=num(g.ipi); } }
+        if(!L.descricao && selFam.size===1) L.descricao=[...selFam][0];
+        openTab("OC");
+      } } ]);
+  }
+  function abrirBreakdown(){
+    const box=h("div",{style:"max-height:60vh; overflow:auto"});
+    if(!p.oc.linhas.length) box.appendChild(h("div",{class:"muted"},"Sem linhas."));
+    p.oc.linhas.forEach((L,i)=>{ const c=calcLinhaOc(L,p);
+      box.appendChild(h("div",{style:"margin-top:12px; padding:8px 10px; background:var(--azul-claro); border-radius:8px; font-weight:700"}, (i+1)+" · "+(L.descricao||"(sem descrição)")+" — NCM "+(L.ncm||"—")+" · QTD "+c.qtd+" · "+brl(c.valorTotal)));
+      const rows=(L.itens||[]).map((uid,k)=>{ const rec=mp.get(uid); if(!rec) return null; const it=rec.it;
+        const ehRep=rec.familia===FAMILIA_REPASSE, margem=ehRep?num(p.premissas.comerciais.margemRepasse):margemNegocioItem(it,p.premissas);
+        const div=1-(ncmTax(L)+margem+margemAdmPct(p.premissas.comerciais)), clu=custoLiqUnit(it), q=num(it.qtd);
+        const pt=(div>0&&clu)?clu/div*q:0, pu=q?pt/q:0;
+        return h("tr",{}, h("td",{class:"l muted"},(i+1)+"."+(k+1)), h("td",{class:"l"}, it.descricao||"—"), h("td",{class:"num"}, q), h("td",{class:"num"}, brl(pu)), h("td",{class:"num"}, brl(pt))); }).filter(Boolean);
+      box.appendChild(h("div",{class:"scroll"}, h("table",{class:"tbl compact", style:"width:100%"},
+        h("thead",{}, h("tr",{}, h("th",{class:"l"},"#"), h("th",{class:"l"},"Descrição"), h("th",{},"Qtd"), h("th",{},"Preço unit."), h("th",{},"Preço total"))),
+        h("tbody",{}, ...(rows.length?rows:[h("tr",{}, h("td",{class:"muted", colspan:"5", style:"padding:8px"},"(linha sem itens)"))]))))); });
+    modal("Cost Break Down — explosão das linhas", box, [{label:"Fechar", primary:true}]);
+  }
+  return wrap;
+}
+
+// ---------- Toolbar ações ----------
+function setProject(p, msg){ if(p&&!p.oc) p.oc={linhas:[]}; if(p) ensureUids(p); state.project=p; state.tecnico=(p&&p.modo==="tecnico"); autosave(); updateChrome(); openTab(state.tecnico?"DADOS":"CAPA"); if(msg) toast(msg); }
+function updateChrome(){
+  const tec=state.tecnico;
+  document.getElementById("fs-total-wrap").style.display = tec?"none":"";
+  document.getElementById("fs-badge").style.display = tec?"":"none";
+  document.getElementById("btn-rev").style.display = tec?"none":"";
+  $status.textContent = tec?"Modo técnico — sem dados comerciais.":"Rascunho salvo automaticamente neste navegador.";
+}
+function fileName(ext, suf){ const m=state.project.meta, safe=s=>String(s||"").replace(/[^\w\-]+/g,"_").slice(0,40)||"projeto"; return `${safe(m.cliente)}_CRM${safe(m.crm)}_Rev${safe(m.revisao)}${suf||""}.${ext||"json"}`; }
+function exportModal(titulo, fname, json, nota){
+  const ta=h("textarea",{class:"fs-json", readonly:"readonly"}); ta.value=json;
+  const body=h("div",{},
+    h("div",{style:"margin-bottom:8px"}, "Arquivo: ", h("b",{}, fname)),
+    h("div",{class:"muted", style:"margin-bottom:10px; font-size:13px"}, nota),
+    ta);
+  modal(titulo, body, [
+    { label:"Copiar", onClick:()=>{ ta.focus(); ta.select(); try{ document.execCommand("copy"); toast("JSON copiado."); }catch(e){ toast("Selecione o texto e copie (Ctrl+C)."); } return true; } },
+    { label:"Baixar .json", primary:true, onClick:()=>{ try{ const blob=new Blob([json],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=h("a",{href:url, download:fname}); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); toast("Baixado: "+fname+" (pasta Downloads)"); }catch(e){ toast("Download bloqueado — use Copiar."); } return true; } },
+    { label:"Fechar" },
+  ]);
+}
+document.getElementById("btn-novo").addEventListener("click", ()=>{
+  askConfirm("Novo projeto", "Iniciar um projeto em branco? O rascunho atual será substituído — exporte antes se precisar guardá-lo.", ()=> setProject(emptyProject(),"Novo projeto criado."));
+});
+// ---- Salvar/abrir: HTML autocontido (abre com duplo clique) + JSON ----
+function baixar(fname, conteudo, mime){
+  try{ const blob=new Blob([conteudo],{type:mime}); const url=URL.createObjectURL(blob); const a=h("a",{href:url, download:fname}); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); toast("Baixado: "+fname); }
+  catch(e){ toast("Download bloqueado neste navegador."); }
+}
+function b64ToUtf8(b64){ const bin=atob(b64); const bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); return new TextDecoder("utf-8").decode(bytes); }
+function injetarDados(html, dados){
+  // Marcadores montados por concatenação p/ o próprio código desta função (que entra no
+  // outerHTML ao salvar) não conter as tags literais e casar consigo mesmo, injetando errado.
+  const OPEN="<scr"+"ipt data-flow-boot>", CLOSE="</scr"+"ipt>", FIM="</bo"+"dy>";
+  const json=JSON.stringify(dados).replace(/<\//g,"<\\/");
+  html=html.replace(/<scr(ipt) data-flow-boot>[\s\S]*?<\/scr\1>/g,"");
+  const inj=OPEN+"try{window.flowLoad("+json+")}catch(e){}"+CLOSE;
+  const i=html.lastIndexOf(FIM);
+  return i>=0 ? html.slice(0,i)+inj+"\n"+html.slice(i) : html+inj;
+}
+function salvarRevisaoHTML(){ baixar(fileName("html"), injetarDados("<!doctype html>\n"+document.documentElement.outerHTML, state.project), "text/html"); }
+function salvarTecnicoHTML(){
+  if(!/[A-Za-z0-9]/.test(TECNICO_TEMPLATE_B64)){ toast("Template técnico não embutido nesta cópia."); return; }
+  baixar(fileName("html","_TECNICO"), injetarDados(b64ToUtf8(TECNICO_TEMPLATE_B64), projetoTecnico(state.project)), "text/html");
+}
+function extrairProjeto(txt){
+  const i=txt.indexOf("window.flowLoad(");
+  if(i>=0){ const s=i+"window.flowLoad(".length; const e=txt.indexOf(")}catch(e){}", s); return importJSON(JSON.parse(txt.slice(s, e>0?e:undefined))); }
+  return importJSON(txt);
+}
+(function(){
+  const menu=document.getElementById("fs-menu"), btnA=document.getElementById("btn-arquivo");
+  const set=on=>{ menu.hidden = (on===undefined)? !menu.hidden : !on; };
+  btnA.addEventListener("click", e=>{ e.stopPropagation(); set(); });
+  document.addEventListener("click", ()=>set(false));
+  menu.addEventListener("click", e=>{ const btn=e.target.closest("button"); if(!btn) return; const act=btn.dataset.act; set(false);
+    if(act==="abrir") document.getElementById("file-import").click();
+    else if(act==="salvar") salvarRevisaoHTML();
+    else if(act==="salvar-tec") salvarTecnicoHTML();
+    else if(act==="json-com") exportModal("Exportar JSON comercial", fileName("json"), exportJSON(state.project), "JSON completo da proposta (backup/portabilidade).");
+    else if(act==="json-tec") exportModal("Exportar JSON técnico", fileName("json","_TECNICO"), exportJSON(projetoTecnico(state.project)), "JSON só com dados do cliente, itens e custos — sem nada comercial.");
+  });
+})();
+document.getElementById("file-import").addEventListener("change", e=>{
+  const file=e.target.files[0]; if(!file) return; const reader=new FileReader();
+  reader.onload=()=>{ try{ setProject(extrairProjeto(reader.result), "Aberto: "+file.name); }catch(err){ modal("Erro ao abrir", h("div",{}, "Não foi possível ler o arquivo: "+err.message), [{label:"Fechar", primary:true}]); } };
+  reader.readAsText(file); e.target.value="";
+});
+document.getElementById("btn-rev").addEventListener("click", ()=>{
+  const atual=state.project.meta.revisao; state.project=novaRevisao(state.project); autosave(); openTab("CAPA");
+  toast(`Nova revisão criada: Rev ${atual} → Rev ${state.project.meta.revisao}`);
+});
+// Hook chamado pelos HTML autocontidos salvos (Salvar Revisão).
+window.flowLoad=function(d){ try{ setProject(importJSON(d)); }catch(e){ try{ toast("Erro ao carregar: "+e.message); }catch(_){} } };
+
+// ---------- Boot ----------
+(function boot(){
+  try{
+    let p=null;
+    try{ const saved=localStorage.getItem(LS_KEY); if(saved) p=importJSON(saved); }catch(e){}
+    if(!p) p=emptyProject();
+    state.project=p; state.tecnico=(p.modo==="tecnico"); updateChrome(); renderTabs(); openTab(state.tecnico?"DADOS":"CAPA");
+  }catch(err){
+    $content.replaceChildren(h("div",{class:"banner err", style:"display:block"},
+      h("b",{},"Falha ao iniciar o app."), h("div",{style:"margin-top:6px; font-family:monospace; font-size:12px"}, String(err&&err.stack||err))));
+  }
+})();
+window.addEventListener("error", e=>{ try{ toast("Erro: "+e.message); }catch(_){} });
+</script>
+</body>
+</html>
